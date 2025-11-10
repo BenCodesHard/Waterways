@@ -1,132 +1,276 @@
-# Waterways App - Monorepo
+# Waterways App
 
-A monorepo for the Waterways application using Yarn workspaces, with shared TypeScript configuration and path aliases.
+A cross-platform application for water quality monitoring and environmental data collection, built with React Native, Expo, and Supabase.
 
-## Structure
+## 📋 Project Overview
+
+Waterways is a mobile-first application that enables users to:
+- Record observations during field trips along waterways
+- Capture photos and location data for environmental monitoring
+- Sync data with cloud storage via Supabase
+- Access data offline with local SQLite storage
+- View and analyze observation data on web and mobile platforms
+
+## 🚀 Tech Stack
+
+### Frontend
+- **React Native** - Cross-platform mobile framework
+- **Expo** - Development platform and tooling
+- **React Native Web** - Web compatibility layer
+- **TypeScript** - Type-safe JavaScript
+
+### Backend & Database
+- **Supabase** - Backend-as-a-Service (PostgreSQL, Auth, Storage)
+- **expo-sqlite** - Local SQLite database for offline support
+
+### Development Tools
+- **Yarn Workspaces** - Monorepo management
+- **ESLint & Prettier** - Code quality and formatting
+- **Jest** - Testing framework
+- **TypeScript** - Static type checking
+
+## 🏗️ Project Structure
 
 ```
-waterways-app/
+waterways/
 ├── apps/
-│   ├── mobile/          # Expo (React Native) mobile app
-│   └── web/             # Expo web app
+│   ├── mobile/          # React Native mobile app (iOS/Android)
+│   └── web/             # React Native Web app
 ├── packages/
-│   └── shared/          # Shared TypeScript code
-├── package.json         # Root workspace configuration
-└── tsconfig.json        # Root TypeScript configuration
+│   └── shared/          # Shared code, types, and utilities
+├── tests/
+│   ├── mobile/          # Mobile app tests
+│   ├── web/             # Web app tests
+│   └── shared/          # Shared package tests
+└── docs/                # Documentation
 ```
 
-## TypeScript Path Aliases
+## ⚡ Quick Start
 
-The root `tsconfig.json` defines a path alias `@shared/*` that points to `packages/shared/src/*`. All workspace packages extend this configuration, allowing you to import shared code like:
+### Prerequisites
 
-```typescript
-import { greeting, config } from '@shared';
-```
+Before you begin, ensure you have the following installed:
 
-## Workspace Scripts
+- **Node.js** (v18 or higher) - [Download](https://nodejs.org/)
+- **Yarn** (v1.22+) or **npm** (v8+)
+- **Expo CLI** - `npm install -g expo-cli`
+- **Supabase CLI** (optional) - For database management
 
-### Mobile App
-```bash
-yarn mobile              # Start Expo dev server
-yarn workspace @waterways/mobile android
-yarn workspace @waterways/mobile ios
-```
+For mobile development:
+- **iOS**: macOS with Xcode installed
+- **Android**: Android Studio with SDK installed
+- Or use **Expo Go** app on your physical device
 
-### Web App
-```bash
-yarn web                 # Start Expo web server
-yarn workspace @waterways/web build
-```
+### Installation
 
-### Shared Package
-```bash
-yarn build:shared        # Build TypeScript package
-yarn workspace @waterways/shared watch
-```
-
-### Supabase Type Generation
-```bash
-yarn types:generate      # Regenerate database types from Supabase
-```
-
-## Getting Started
-
-1. **Install dependencies:**
+1. **Clone the repository:**
    ```bash
+   git clone <repository-url>
+   cd waterways
+   ```
+
+2. **Install dependencies:**
+   ```bash
+   npm install
+   # or
    yarn install
    ```
 
-2. **Configure environment:**
-   - Copy `.env.example` to `.env`
-   - Add your Supabase credentials (URL and anon key)
-
-3. **Build shared package:**
+3. **Environment Setup:**
+   
+   Copy the example environment file and fill in your Supabase credentials:
    ```bash
-   yarn build:shared
+   cp .env.example .env
    ```
-
-4. **Start development:**
-   - For mobile: `yarn mobile`
-   - For web: `yarn web`
-
-## Environment Variables
-
-The project uses environment variables for Supabase configuration. Required variables:
-
-- `SUPABASE_URL` - Your Supabase project URL
-- `SUPABASE_ANON_KEY` - Your Supabase anon/public key
-
-These should be set in the `.env` file at the project root.
-
-## TypeScript Configuration
-
-- **Root**: `tsconfig.json` - Defines base configuration and path aliases
-- **Mobile**: `apps/mobile/tsconfig.json` - Extends root + Expo config
-- **Web**: `apps/web/tsconfig.json` - Extends root + Expo config
-- **Shared**: `packages/shared/tsconfig.json` - Extends root for library compilation
-
-## Adding New Workspaces
-
-1. Create a new directory under `apps/` or `packages/`
-2. Add a `package.json` with a scoped name (e.g., `@waterways/new-package`)
-3. Create a `tsconfig.json` that extends the root configuration:
-   ```json
-   {
-     "extends": "../../tsconfig.json",
-     "compilerOptions": {
-       // package-specific options
-     }
-   }
-   ```
-
-## Using Shared Code
-
-1. Import from the shared package using the alias:
-   ```typescript
-   import { greeting, supabase } from '@shared';
-   import type { Database, Tables } from '@shared';
    
-   // Example: Get all observations
-   const { data, error } = await supabase
-     .from('observations')
-     .select('*');
+   Edit `.env` and add your values:
+   ```env
+   SUPABASE_URL=your_supabase_project_url
+   SUPABASE_ANON_KEY=your_supabase_anon_key
+   ```
    
-   // Example: Typed row
-   type Observation = Tables<'observations'>;
+   You can find these values in your [Supabase Dashboard](https://supabase.com/dashboard) under Project Settings > API.
+
+4. **Build shared package:**
+   ```bash
+   npm run build:shared
    ```
 
-2. The path alias is resolved by TypeScript and bundlers (Metro, Vite) automatically.
+### Running the Apps
 
-## Supabase Integration
+#### Mobile App
 
-The project includes:
-- **Type-safe database client** - `packages/shared/src/supabase/client.ts`
-- **Generated TypeScript types** - `packages/shared/src/models/database-types.ts`
-- **Automatic type regeneration** - Run `yarn types:generate` after schema changes
+```bash
+# Start Expo development server
+npm run mobile
 
-## Notes
+# Then choose:
+# - Press 'i' for iOS simulator
+# - Press 'a' for Android emulator
+# - Scan QR code with Expo Go app on your device
+```
 
-- Both mobile and web apps use Expo for consistent development experience
-- Expo provides unified APIs and components that work across platforms
-- Shared package contains common utilities and types
-- All workspaces use TypeScript with strict mode enabled
+Or run directly:
+```bash
+npm run mobile -- --ios
+npm run mobile -- --android
+```
+
+#### Web App
+
+```bash
+npm run web
+```
+
+The web app will open at `http://localhost:19006`
+
+### Running Tests
+
+```bash
+# Run all tests
+npm test
+
+# Run tests for specific workspace
+npm run test:mobile
+npm run test:web
+npm run test:shared
+
+# Run tests in watch mode
+npm run test:watch
+
+# Generate coverage report
+npm run test:coverage
+```
+
+### Code Quality
+
+```bash
+# Run linter
+npm run lint
+
+# Fix linting issues
+npm run lint:fix
+
+# Check formatting
+npm run format:check
+
+# Format all files
+npm run format
+
+# Type checking
+npm run type-check
+```
+
+## 📚 Documentation
+
+- [Testing Guide](./tests/README.md) - How to write and run tests
+- [Code Quality](./docs/CODE_QUALITY.md) - Linting, formatting, and type-checking
+
+## 🗄️ Database
+
+### Local SQLite Database
+
+The mobile app uses SQLite for offline data storage. The database schema is defined in `packages/shared/src/database/schema.ts` and includes:
+
+- **trips** - Field trip sessions
+- **observations** - Environmental observations
+- **observation_media** - Photos and media files
+- **observation_categories** - Category definitions
+
+To generate a SQLite database file for inspection:
+```bash
+cd packages/shared
+npm run generate-db
+```
+
+This creates `packages/shared/src/database/waterways.db` that you can open with any SQLite viewer.
+
+### Supabase (Cloud Database)
+
+The project uses Supabase for cloud data sync. To regenerate TypeScript types after schema changes:
+
+```bash
+npm run types:generate
+```
+
+This updates `packages/shared/src/models/database-types.ts` with the latest database schema.
+
+## 📱 Development Workflow
+
+### Using Shared Code
+
+Import from the shared package using the `@waterways/shared` alias:
+
+```typescript
+import { ALL_TABLES } from '@waterways/shared/src/database/schema';
+import { supabase } from '@waterways/shared/src/supabase/client';
+import type { Database, Tables } from '@waterways/shared/src/models/database-types';
+```
+
+### Workspace Commands
+
+Each workspace can be targeted individually:
+
+```bash
+# Mobile workspace
+npm run mobile
+yarn workspace @waterways/mobile start
+
+# Web workspace
+npm run web
+yarn workspace @waterways/web start
+
+# Shared workspace
+npm run build:shared
+yarn workspace @waterways/shared build
+```
+
+## 🤝 Contributing
+
+1. Create a feature branch: `git checkout -b feature/my-feature`
+2. Make your changes
+3. Run tests: `npm test`
+4. Run linter: `npm run lint:fix`
+5. Format code: `npm run format`
+6. Type check: `npm run type-check`
+7. Commit your changes: `git commit -m "Add my feature"`
+8. Push to the branch: `git push origin feature/my-feature`
+9. Create a Pull Request
+
+## 🐛 Troubleshooting
+
+### Metro bundler issues
+```bash
+# Clear Metro cache
+npx expo start --clear
+```
+
+### TypeScript errors
+```bash
+# Rebuild shared package
+npm run build:shared
+
+# Check for type errors
+npm run type-check
+```
+
+### Database issues
+```bash
+# For mobile: Uninstall and reinstall the app to reset local database
+# For development: Delete the SQLite database file and restart
+```
+
+## 📄 License
+
+[Your License Here]
+
+## 👥 Team
+
+[Your Team Information Here]
+
+## 🔗 Links
+
+- [Supabase Dashboard](https://supabase.com/dashboard)
+- [Expo Documentation](https://docs.expo.dev/)
+- [React Native Documentation](https://reactnative.dev/)
+
