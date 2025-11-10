@@ -6,7 +6,8 @@
   "scripts": {
     "build": "tsc",
     "watch": "tsc --watch",
-    "generate-db": "node src/database/generate-db.js"
+    "generate-db": "node src/database/generate-db.js",
+    "type-check": "tsc --noEmit"
   },
   "devDependencies": {
     "better-sqlite3": "^12.4.1",
