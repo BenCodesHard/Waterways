@@ -1,0 +1,17 @@
+{
+  "name": "waterways-app",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "mobile": "yarn workspace @waterways/mobile start",
+    "web": "yarn workspace @waterways/web web",
+    "build:shared": "yarn workspace @waterways/shared build"
+  },
+  "devDependencies": {
+    "typescript": "^5.3.3"
+  }
+}
