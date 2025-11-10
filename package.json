@@ -10,11 +10,23 @@
     "mobile": "yarn workspace @waterways/mobile start",
     "web": "yarn workspace @waterways/web web",
     "build:shared": "yarn workspace @waterways/shared build",
-    "types:generate": "npx supabase gen types typescript --project-id gvitbturpeirneatzagn > packages/shared/src/models/database-types.ts"
+    "types:generate": "npx supabase gen types typescript --project-id gvitbturpeirneatzagn > packages/shared/src/models/database-types.ts",
+    "test": "jest",
+    "test:mobile": "jest --selectProjects mobile",
+    "test:web": "jest --selectProjects web",
+    "test:shared": "jest --selectProjects shared",
+    "test:watch": "jest --watch",
+    "test:coverage": "jest --coverage"
   },
   "devDependencies": {
+    "@testing-library/react": "^16.3.0",
+    "@testing-library/react-native": "^13.3.3",
+    "@types/jest": "^30.0.0",
     "dotenv": "^17.2.3",
+    "jest": "^29.7.0",
+    "jest-expo": "^54.0.13",
     "supabase": "^2.54.11",
+    "ts-jest": "^29.4.5",
     "tsx": "^4.20.6",
     "typescript": "^5.3.3"
   },
