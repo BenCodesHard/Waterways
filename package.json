@@ -9,9 +9,12 @@
   "scripts": {
     "mobile": "yarn workspace @waterways/mobile start",
     "web": "yarn workspace @waterways/web web",
-    "build:shared": "yarn workspace @waterways/shared build"
+    "build:shared": "yarn workspace @waterways/shared build",
+    "types:generate": "npx supabase gen types typescript --project-id gvitbturpeirneatzagn > packages/shared/src/models/database-types.ts"
   },
   "devDependencies": {
+    "dotenv": "^17.2.3",
+    "supabase": "^2.54.11",
     "typescript": "^5.3.3"
   }
 }

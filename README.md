@@ -44,6 +44,11 @@ yarn build:shared        # Build TypeScript package
 yarn workspace @waterways/shared watch
 ```
 
+### Supabase Type Generation
+```bash
+yarn types:generate      # Regenerate database types from Supabase
+```
+
 ## Getting Started
 
 1. **Install dependencies:**
@@ -51,14 +56,27 @@ yarn workspace @waterways/shared watch
    yarn install
    ```
 
-2. **Build shared package:**
+2. **Configure environment:**
+   - Copy `.env.example` to `.env`
+   - Add your Supabase credentials (URL and anon key)
+
+3. **Build shared package:**
    ```bash
    yarn build:shared
    ```
 
-3. **Start development:**
+4. **Start development:**
    - For mobile: `yarn mobile`
    - For web: `yarn web`
+
+## Environment Variables
+
+The project uses environment variables for Supabase configuration. Required variables:
+
+- `SUPABASE_URL` - Your Supabase project URL
+- `SUPABASE_ANON_KEY` - Your Supabase anon/public key
+
+These should be set in the `.env` file at the project root.
 
 ## TypeScript Configuration
 
@@ -85,10 +103,26 @@ yarn workspace @waterways/shared watch
 
 1. Import from the shared package using the alias:
    ```typescript
-   import { greeting } from '@shared';
+   import { greeting, supabase } from '@shared';
+   import type { Database, Tables } from '@shared';
+   
+   // Example: Get all observations
+   const { data, error } = await supabase
+     .from('observations')
+     .select('*');
+   
+   // Example: Typed row
+   type Observation = Tables<'observations'>;
    ```
 
 2. The path alias is resolved by TypeScript and bundlers (Metro, Vite) automatically.
+
+## Supabase Integration
+
+The project includes:
+- **Type-safe database client** - `packages/shared/src/supabase/client.ts`
+- **Generated TypeScript types** - `packages/shared/src/models/database-types.ts`
+- **Automatic type regeneration** - Run `yarn types:generate` after schema changes
 
 ## Notes
 
