@@ -1,22 +1,30 @@
 # Dependencies
 node_modules/
 
+# Lock files (using Yarn, so ignore npm lock)
+package-lock.json
+
 # Build outputs
 dist/
 build/
 .expo/
 .expo-shared/
+web-build/
 
 # Logs
 *.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+lerna-debug.log*
 
 # Environment variables
 .env
 .env.local
 .env.*.local
+.env.development.local
+.env.test.local
+.env.production.local
 
 # IDE
 .vscode/
@@ -24,13 +32,21 @@ yarn-error.log*
 *.swp
 *.swo
 *~
+.vscode-test/
 
 # OS
 .DS_Store
 Thumbs.db
+desktop.ini
 
 # TypeScript
 *.tsbuildinfo
+.tsbuildinfo
+
+# Test coverage
+coverage/
+junit.xml
+*.lcov
 
 # Supabase
 supabase/
@@ -40,3 +56,14 @@ supabase/
 *.sqlite
 *.sqlite3
 waterways.db
+*.db-shm
+*.db-wal
+
+# React Native
+.watchmanconfig
+
+# Temporary files
+*.tmp
+*.temp
+.temp/
+tmp/
