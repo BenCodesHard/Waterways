@@ -161,11 +161,6 @@ npm run format
 npm run type-check
 ```
 
-## 📚 Documentation
-
-- [Testing Guide](./tests/README.md) - How to write and run tests
-- [Code Quality](./docs/CODE_QUALITY.md) - Linting, formatting, and type-checking
-
 ## 🗄️ Database
 
 ### Local SQLite Database
@@ -253,20 +248,6 @@ npm run build:shared
 # Check for type errors
 npm run type-check
 ```
-
-### Database issues
-```bash
-# For mobile: Uninstall and reinstall the app to reset local database
-# For development: Delete the SQLite database file and restart
-```
-
-## 📄 License
-
-[Your License Here]
-
-## 👥 Team
-
-[Your Team Information Here]
 
 ## 🔗 Links
 

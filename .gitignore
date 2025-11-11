@@ -34,3 +34,9 @@ Thumbs.db
 
 # Supabase
 supabase/
+
+# SQLite database files
+*.db
+*.sqlite
+*.sqlite3
+waterways.db

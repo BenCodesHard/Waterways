@@ -194,14 +194,6 @@ console.error('Error:', error);
 npx react-devtools
 ```
 
-## Performance Tips
-
-1. **Use React.memo** for expensive components
-2. **Optimize FlatList** with proper keys and `getItemLayout`
-3. **Lazy load** large data sets
-4. **Cache images** using Expo's Image component
-5. **Profile with Flipper** for advanced debugging
-
 ## Troubleshooting
 
 ### Common Issues
@@ -236,13 +228,3 @@ cd apps/mobile/android
 ./gradlew clean
 ```
 
-### Getting Help
-
-1. Check existing issues in the repository
-2. Review Expo documentation
-3. Ask in team chat/Slack
-4. Create a new issue with:
-   - Error message
-   - Steps to reproduce
-   - Expected vs actual behavior
-   - Environment info (OS, Node version, etc.)

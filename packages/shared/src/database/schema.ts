@@ -53,18 +53,6 @@ CREATE TABLE observation_media (
 `;
 
 // ============================================
-// LOCAL OBSERVATION CATEGORIES TABLE
-// ============================================
-
-export const CREATE_OBSERVATION_CATEGORIES_TABLE = `
-CREATE TABLE observation_categories (
-  id TEXT PRIMARY KEY,
-  type TEXT NOT NULL,
-  active INTEGER DEFAULT 1
-);
-`;
-
-// ============================================
 // INDEXES
 // ============================================
 
@@ -84,7 +72,6 @@ export const ALL_TABLES = [
   CREATE_TRIPS_TABLE,
   CREATE_OBSERVATIONS_TABLE,
   CREATE_OBSERVATION_MEDIA_TABLE,
-  CREATE_OBSERVATION_CATEGORIES_TABLE,
   CREATE_OBSERVATIONS_TRIP_ID_INDEX,
   CREATE_OBSERVATION_MEDIA_OBSERVATION_ID_INDEX,
 ];

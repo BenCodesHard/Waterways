@@ -11,4 +11,5 @@ module.exports = {
     '!**/node_modules/**',
     '!**/dist/**',
   ],
+  setupFilesAfterEnv: ['<rootDir>/tests/setup.ts'],
 };

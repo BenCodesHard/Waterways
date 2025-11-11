@@ -15,4 +15,12 @@ module.exports = {
     '!**/*.d.ts',
     '!**/node_modules/**',
   ],
+  globals: {
+    'ts-jest': {
+      tsconfig: {
+        esModuleInterop: true,
+        types: ['jest', 'node'],
+      },
+    },
+  },
 };

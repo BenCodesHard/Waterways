@@ -4,20 +4,27 @@ describe('Shared Schema', () => {
   it('should export ALL_TABLES array', () => {
     expect(ALL_TABLES).toBeDefined();
     expect(Array.isArray(ALL_TABLES)).toBe(true);
-    expect(ALL_TABLES.length).toBeGreaterThan(0);
+    expect(ALL_TABLES.length).toBe(5); // 3 tables + 2 indexes
   });
 
-  it('should contain CREATE TABLE statements', () => {
+  it('should contain exactly 3 CREATE TABLE statements', () => {
     const tableStatements = ALL_TABLES.filter(sql => 
       sql.includes('CREATE TABLE')
     );
-    expect(tableStatements.length).toBeGreaterThan(0);
+    expect(tableStatements.length).toBe(3); // trips, observations, observation_media
   });
 
-  it('should contain CREATE INDEX statements', () => {
+  it('should contain exactly 2 CREATE INDEX statements', () => {
     const indexStatements = ALL_TABLES.filter(sql => 
       sql.includes('CREATE INDEX')
     );
-    expect(indexStatements.length).toBeGreaterThan(0);
+    expect(indexStatements.length).toBe(2);
+  });
+
+  it('should not contain observation_categories table', () => {
+    const hasCategories = ALL_TABLES.some(sql =>
+      sql.includes('observation_categories')
+    );
+    expect(hasCategories).toBe(false);
   });
 });

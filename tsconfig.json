@@ -12,6 +12,7 @@
     "baseUrl": ".",
     "paths": {
       "@shared/*": ["packages/shared/src/*"]
-    }
+    },
+    "types": ["jest", "node"]
   }
 }
