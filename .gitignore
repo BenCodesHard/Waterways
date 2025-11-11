@@ -48,8 +48,8 @@ coverage/
 junit.xml
 *.lcov
 
-# Supabase
-supabase/
+# Supabase config (only at root, not source code)
+/supabase/
 
 # SQLite database files
 *.db
