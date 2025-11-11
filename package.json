@@ -28,6 +28,7 @@
     "type-check": "tsc --noEmit && yarn workspace @waterways/mobile type-check && yarn workspace @waterways/web type-check && yarn workspace @waterways/shared type-check"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.1",
     "@testing-library/react-native": "^13.3.3",
     "@types/jest": "^30.0.0",
     "@types/node": "^24.10.0",
