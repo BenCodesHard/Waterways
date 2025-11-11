@@ -1,0 +1,69 @@
+# GitLab CI/CD Pipeline for Waterways App
+# Triggers on all pushes and merge requests to any branch
+
+# Define the Node.js Docker image to use for all jobs
+image: node:18
+
+# Define stages that jobs will run in
+stages:
+  - install
+  - lint
+  - type-check
+  - test
+
+# Cache node_modules to speed up subsequent pipeline runs
+cache:
+  key:
+    files:
+      - yarn.lock
+  paths:
+    - node_modules/
+    - apps/*/node_modules/
+    - packages/*/node_modules/
+
+# Job 1: Install Dependencies
+install_dependencies:
+  stage: install
+  script:
+    - yarn install --frozen-lockfile
+  artifacts:
+    paths:
+      - node_modules/
+      - apps/*/node_modules/
+      - packages/*/node_modules/
+    expire_in: 1 hour
+
+# Job 2: Lint
+lint:
+  stage: lint
+  dependencies:
+    - install_dependencies
+  script:
+    - yarn lint
+
+# Job 3: Type-Check
+type_check:
+  stage: type-check
+  dependencies:
+    - install_dependencies
+  script:
+    - yarn type-check
+
+# Job 4: Test
+test:
+  stage: test
+  dependencies:
+    - install_dependencies
+  script:
+    - yarn test
+  coverage: '/All files[^|]*\|[^|]*\s+([\d\.]+)/'
+  artifacts:
+    when: always
+    reports:
+      junit: junit.xml
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage/cobertura-coverage.xml
+    paths:
+      - coverage/
+    expire_in: 30 days

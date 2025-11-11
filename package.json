@@ -6,6 +6,10 @@
     "apps/*",
     "packages/*"
   ],
+  "resolutions": {
+    "react": "19.1.0",
+    "react-native": "0.81.5"
+  },
   "scripts": {
     "mobile": "yarn workspace @waterways/mobile start",
     "web": "yarn workspace @waterways/web web",
@@ -24,7 +28,6 @@
     "type-check": "tsc --noEmit && yarn workspace @waterways/mobile type-check && yarn workspace @waterways/web type-check && yarn workspace @waterways/shared type-check"
   },
   "devDependencies": {
-    "@testing-library/react": "^16.3.0",
     "@testing-library/react-native": "^13.3.3",
     "@types/jest": "^30.0.0",
     "@types/node": "^24.10.0",
