@@ -2,7 +2,7 @@
 # Triggers on all pushes and merge requests to any branch
 
 # Define the Node.js Docker image to use for all jobs
-image: node:18
+image: node:20
 
 # Define stages that jobs will run in
 stages:
