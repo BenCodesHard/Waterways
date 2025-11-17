@@ -82,6 +82,54 @@ export interface VoiceEventCallbacks {
   onStateChange?: (state: RecognitionState) => void;
 }
 
+/**
+ * Battery usage statistics for wake word detection
+ *
+ * Power consumption estimates based on Android SpeechRecognizer benchmarks:
+ * - Active listening: ~10-15 mW average (microphone + audio processing)
+ * - Recognition processing: ~20-30 mW during speech analysis
+ * - Idle between cycles: ~2-5 mW (service overhead)
+ *
+ * Reference: Typical smartphone battery ~3000-5000 mAh at 3.7V = ~11-18 Wh
+ */
+export interface BatteryUsageStats {
+  // Session tracking
+  sessionStartTime: number; // Unix timestamp when listening started
+  totalListeningTimeMs: number; // Cumulative time actively listening
+  totalRecognizingTimeMs: number; // Time spent processing speech
+  totalIdleTimeMs: number; // Time in idle state between recognitions
+
+  // Activity counters
+  recognitionCycles: number; // Number of complete recognition attempts
+  successfulRecognitions: number; // Results received
+  partialResultsReceived: number; // Partial result events
+  errorRecoveries: number; // Recoverable errors handled
+  nonRecoverableErrors: number; // Fatal errors encountered
+  restarts: number; // Number of automatic restarts in continuous mode
+
+  // Power consumption estimates (in milliwatt-hours, mWh)
+  estimatedListeningPowerMwh: number; // Power used while actively listening
+  estimatedRecognizingPowerMwh: number; // Power used during speech processing
+  estimatedIdlePowerMwh: number; // Power used in idle state
+  estimatedTotalPowerMwh: number; // Total estimated power consumption
+
+  // Battery drain estimates (percentage points on a typical 15Wh battery)
+  estimatedBatteryDrainPercent: number; // % of typical battery consumed
+
+  // Performance metrics
+  averageRecognitionDurationMs: number; // Average time per recognition
+  longestRecognitionMs: number; // Longest single recognition
+  averageRestartDelayMs: number; // Average time between restarts
+
+  // Real-time rates (per hour)
+  currentListeningPowerMw: number; // Current power draw while listening
+  projectedHourlyDrainPercent: number; // Projected drain over 1 hour
+  projectedHoursUntilFullDrain: number; // Hours until 100% -> 0% at current rate
+
+  // Last updated timestamp
+  lastUpdated: number;
+}
+
 class VoiceRecognitionService {
   private static instance: VoiceRecognitionService | null = null;
 
@@ -118,6 +166,17 @@ class VoiceRecognitionService {
 
   // Event listener subscriptions
   private subscriptions: Array<{ remove: () => void }> = [];
+
+  // Battery usage tracking
+  private batteryStats: BatteryUsageStats = this.initializeBatteryStats();
+  private lastStateChangeTime: number = 0;
+  private currentRecognitionStartTime: number = 0;
+
+  // Power consumption constants (in milliwatts)
+  private readonly POWER_LISTENING_MW = 12.5; // Average power while listening
+  private readonly POWER_RECOGNIZING_MW = 25; // Power during speech processing
+  private readonly POWER_IDLE_MW = 3.5; // Power in idle state
+  private readonly TYPICAL_BATTERY_WH = 15; // Typical smartphone battery (15 Wh)
 
   private constructor() {
     // Private constructor for singleton
@@ -220,6 +279,12 @@ class VoiceRecognitionService {
       }
 
       this.shouldContinue = this.config.continuous || false;
+
+      // Initialize battery tracking if starting fresh
+      if (this.state === 'idle') {
+        this.lastStateChangeTime = Date.now();
+      }
+
       this.setState('initializing');
 
       // Clear any pending restarts
@@ -297,6 +362,9 @@ class VoiceRecognitionService {
       this.shouldContinue = false;
       this.clearRestartTimeout();
 
+      // Update battery stats before destroying
+      this.updateBatteryStatsForStateChange('idle');
+
       await Voice.destroy();
       Voice.removeAllListeners();
 
@@ -309,6 +377,101 @@ class VoiceRecognitionService {
     } catch (error) {
       console.error('[VoiceService] Error destroying:', error);
     }
+  }
+
+  /**
+   * Get detailed battery usage statistics
+   *
+   * Returns comprehensive metrics about power consumption during wake word detection:
+   * - Time spent in each state (listening, recognizing, idle)
+   * - Number of recognition cycles and errors
+   * - Estimated power consumption in mWh
+   * - Battery drain percentage on typical device
+   * - Projected hourly drain and hours until full battery drain
+   *
+   * @returns Current battery usage statistics with power estimates
+   */
+  public getBatteryStats(): BatteryUsageStats {
+    // Update stats with current state before returning
+    this.updateBatteryStatsForStateChange(this.state);
+    this.recalculateBatteryStats();
+    return { ...this.batteryStats };
+  }
+
+  /**
+   * Get a formatted battery usage report for logging/display
+   */
+  public getBatteryStatsReport(): string {
+    const stats = this.getBatteryStats();
+    const _uptimeHours = stats.totalListeningTimeMs / (1000 * 60 * 60);
+
+    return `
+╔════════════════════════════════════════════════════════════════
+║ BATTERY USAGE STATISTICS - Wake Word Detection
+╠════════════════════════════════════════════════════════════════
+║ Session Duration
+║   Started: ${new Date(stats.sessionStartTime).toLocaleString()}
+║   Total Listening: ${this.formatDuration(stats.totalListeningTimeMs)}
+║   Total Recognizing: ${this.formatDuration(stats.totalRecognizingTimeMs)}
+║   Total Idle: ${this.formatDuration(stats.totalIdleTimeMs)}
+║
+╠════════════════════════════════════════════════════════════════
+║ Activity Counters
+║   Recognition Cycles: ${stats.recognitionCycles}
+║   Successful Recognitions: ${stats.successfulRecognitions}
+║   Partial Results: ${stats.partialResultsReceived}
+║   Auto Restarts: ${stats.restarts}
+║   Recoverable Errors: ${stats.errorRecoveries}
+║   Fatal Errors: ${stats.nonRecoverableErrors}
+║
+╠════════════════════════════════════════════════════════════════
+║ Power Consumption Estimates
+║   Listening Power: ${stats.estimatedListeningPowerMwh.toFixed(3)} mWh
+║   Recognizing Power: ${stats.estimatedRecognizingPowerMwh.toFixed(3)} mWh
+║   Idle Power: ${stats.estimatedIdlePowerMwh.toFixed(3)} mWh
+║   ─────────────────────────────────────────────────
+║   TOTAL CONSUMED: ${stats.estimatedTotalPowerMwh.toFixed(3)} mWh
+║
+╠════════════════════════════════════════════════════════════════
+║ Battery Impact (on typical 15 Wh battery)
+║   Battery Drained: ${stats.estimatedBatteryDrainPercent.toFixed(4)}%
+║   Current Power Draw: ${stats.currentListeningPowerMw.toFixed(2)} mW
+║   Projected Hourly Drain: ${stats.projectedHourlyDrainPercent.toFixed(3)}%/hr
+║   Hours Until Full Drain: ${stats.projectedHoursUntilFullDrain.toFixed(1)} hrs
+║
+╠════════════════════════════════════════════════════════════════
+║ Performance Metrics
+║   Avg Recognition Duration: ${stats.averageRecognitionDurationMs.toFixed(0)} ms
+║   Longest Recognition: ${stats.longestRecognitionMs} ms
+║   Avg Restart Delay: ${stats.averageRestartDelayMs.toFixed(0)} ms
+║
+╠════════════════════════════════════════════════════════════════
+║ Real-World Estimates
+║   Runtime (@ 100% battery): ${(100 / stats.projectedHourlyDrainPercent).toFixed(1)} hours
+║   Runtime (@ 50% battery): ${(50 / stats.projectedHourlyDrainPercent).toFixed(1)} hours
+║   Runtime (@ 20% battery): ${(20 / stats.projectedHourlyDrainPercent).toFixed(1)} hours
+║
+║ Note: Estimates based on Android SpeechRecognizer benchmarks
+║       Actual consumption varies by device, microphone, and
+║       background processes. Add 20-30% overhead for real usage.
+╚════════════════════════════════════════════════════════════════
+    `.trim();
+  }
+
+  /**
+   * Reset battery statistics
+   */
+  public resetBatteryStats(): void {
+    this.batteryStats = this.initializeBatteryStats();
+    this.lastStateChangeTime = Date.now();
+    console.log('[VoiceService] Battery statistics reset');
+  }
+
+  /**
+   * Export battery stats as JSON for analysis
+   */
+  public exportBatteryStatsJSON(): string {
+    return JSON.stringify(this.getBatteryStats(), null, 2);
   }
 
   /**
@@ -373,6 +536,11 @@ class VoiceRecognitionService {
     }
 
     console.log('[VoiceService] Speech detected - processing');
+
+    // Track recognition start time for performance metrics
+    this.currentRecognitionStartTime = Date.now();
+    this.batteryStats.recognitionCycles++;
+
     this.setState('recognizing');
     this.callbacks.onStart?.();
   }
@@ -385,6 +553,16 @@ class VoiceRecognitionService {
     }
 
     console.log('[VoiceService] Speech ended, continuous:', this.shouldContinue);
+
+    // Track recognition duration
+    if (this.currentRecognitionStartTime > 0) {
+      const duration = Date.now() - this.currentRecognitionStartTime;
+      if (duration > this.batteryStats.longestRecognitionMs) {
+        this.batteryStats.longestRecognitionMs = duration;
+      }
+      this.currentRecognitionStartTime = 0;
+    }
+
     this.callbacks.onEnd?.();
 
     // Restart if continuous mode and not manually stopped
@@ -408,6 +586,9 @@ class VoiceRecognitionService {
 
     // Reset error counter on successful recognition
     this.consecutiveErrors = 0;
+
+    // Track successful recognition
+    this.batteryStats.successfulRecognitions++;
 
     if (event.value && event.value.length > 0) {
       const results: RecognitionResult[] = event.value.map((text, index) => ({
@@ -437,6 +618,9 @@ class VoiceRecognitionService {
     console.log('[VoiceService] Partial results raw event:', JSON.stringify(event));
     console.log('[VoiceService] Partial results:', event.value, 'Text:', event.value?.[0]);
 
+    // Track partial results
+    this.batteryStats.partialResultsReceived++;
+
     if (event.value && event.value.length > 0) {
       const results: RecognitionResult[] = event.value.map((text, index) => ({
         text,
@@ -459,6 +643,13 @@ class VoiceRecognitionService {
 
     // Filter out expected/recoverable errors
     const isRecoverable = this.isRecoverableError(errorCode);
+
+    // Track error statistics
+    if (isRecoverable) {
+      this.batteryStats.errorRecoveries++;
+    } else {
+      this.batteryStats.nonRecoverableErrors++;
+    }
 
     // Only log non-recoverable errors
     if (!isRecoverable) {
@@ -527,6 +718,14 @@ class VoiceRecognitionService {
 
     console.log(`[VoiceService] Scheduling restart in ${delay}ms`);
 
+    // Track restart statistics
+    this.batteryStats.restarts++;
+
+    // Update average restart delay (running average)
+    const totalRestarts = this.batteryStats.restarts;
+    this.batteryStats.averageRestartDelayMs =
+      (this.batteryStats.averageRestartDelayMs * (totalRestarts - 1) + delay) / totalRestarts;
+
     this.restartTimeout = setTimeout(async () => {
       try {
         console.log('[VoiceService] Restarting...');
@@ -558,6 +757,10 @@ class VoiceRecognitionService {
   private setState(newState: RecognitionState): void {
     if (this.state !== newState) {
       console.log(`[VoiceService] State: ${this.state} -> ${newState}`);
+
+      // Update battery stats when state changes
+      this.updateBatteryStatsForStateChange(newState);
+
       this.state = newState;
       this.callbacks.onStateChange?.(newState);
     }
@@ -578,6 +781,141 @@ class VoiceRecognitionService {
     const baseConfidence = 0.95 - index * 0.1;
     const lengthBonus = Math.min(text.length / 100, 0.05); // Longer = slightly more confident
     return Math.max(0.5, Math.min(1.0, baseConfidence + lengthBonus));
+  }
+
+  // Battery tracking helper methods
+
+  private initializeBatteryStats(): BatteryUsageStats {
+    const now = Date.now();
+    return {
+      sessionStartTime: now,
+      totalListeningTimeMs: 0,
+      totalRecognizingTimeMs: 0,
+      totalIdleTimeMs: 0,
+      recognitionCycles: 0,
+      successfulRecognitions: 0,
+      partialResultsReceived: 0,
+      errorRecoveries: 0,
+      nonRecoverableErrors: 0,
+      restarts: 0,
+      estimatedListeningPowerMwh: 0,
+      estimatedRecognizingPowerMwh: 0,
+      estimatedIdlePowerMwh: 0,
+      estimatedTotalPowerMwh: 0,
+      estimatedBatteryDrainPercent: 0,
+      averageRecognitionDurationMs: 0,
+      longestRecognitionMs: 0,
+      averageRestartDelayMs: this.RESTART_DELAY_BASE_MS,
+      currentListeningPowerMw: 0,
+      projectedHourlyDrainPercent: 0,
+      projectedHoursUntilFullDrain: 0,
+      lastUpdated: now,
+    };
+  }
+
+  private updateBatteryStatsForStateChange(_newState: RecognitionState): void {
+    const now = Date.now();
+    const elapsedMs = this.lastStateChangeTime > 0 ? now - this.lastStateChangeTime : 0;
+
+    if (elapsedMs <= 0) {
+      this.lastStateChangeTime = now;
+      return;
+    }
+
+    // Accumulate time in previous state
+    switch (this.state) {
+      case 'listening':
+        this.batteryStats.totalListeningTimeMs += elapsedMs;
+        break;
+      case 'recognizing':
+        this.batteryStats.totalRecognizingTimeMs += elapsedMs;
+        break;
+      case 'idle':
+      case 'initializing':
+      case 'stopping':
+        this.batteryStats.totalIdleTimeMs += elapsedMs;
+        break;
+      case 'error':
+        // Count error state as idle for power purposes
+        this.batteryStats.totalIdleTimeMs += elapsedMs;
+        break;
+    }
+
+    this.lastStateChangeTime = now;
+  }
+
+  private recalculateBatteryStats(): void {
+    const stats = this.batteryStats;
+
+    // Calculate power consumption in milliwatt-hours (mWh)
+    // Power (mW) * Time (hours) = Energy (mWh)
+    stats.estimatedListeningPowerMwh =
+      this.POWER_LISTENING_MW * (stats.totalListeningTimeMs / (1000 * 60 * 60));
+
+    stats.estimatedRecognizingPowerMwh =
+      this.POWER_RECOGNIZING_MW * (stats.totalRecognizingTimeMs / (1000 * 60 * 60));
+
+    stats.estimatedIdlePowerMwh = this.POWER_IDLE_MW * (stats.totalIdleTimeMs / (1000 * 60 * 60));
+
+    // Total power consumption
+    stats.estimatedTotalPowerMwh =
+      stats.estimatedListeningPowerMwh +
+      stats.estimatedRecognizingPowerMwh +
+      stats.estimatedIdlePowerMwh;
+
+    // Convert to percentage of typical battery (15 Wh = 15000 mWh)
+    const batteryCapacityMwh = this.TYPICAL_BATTERY_WH * 1000;
+    stats.estimatedBatteryDrainPercent = (stats.estimatedTotalPowerMwh / batteryCapacityMwh) * 100;
+
+    // Calculate average recognition duration
+    if (stats.successfulRecognitions > 0) {
+      stats.averageRecognitionDurationMs =
+        stats.totalRecognizingTimeMs / stats.successfulRecognitions;
+    }
+
+    // Calculate current power draw based on current state
+    switch (this.state) {
+      case 'listening':
+        stats.currentListeningPowerMw = this.POWER_LISTENING_MW;
+        break;
+      case 'recognizing':
+        stats.currentListeningPowerMw = this.POWER_RECOGNIZING_MW;
+        break;
+      case 'idle':
+      case 'initializing':
+      case 'stopping':
+      case 'error':
+        stats.currentListeningPowerMw = this.POWER_IDLE_MW;
+        break;
+    }
+
+    // Calculate projected hourly drain
+    // Current power (mW) * 1 hour = mWh per hour
+    const projectedHourlyMwh = stats.currentListeningPowerMw;
+    stats.projectedHourlyDrainPercent = (projectedHourlyMwh / batteryCapacityMwh) * 100;
+
+    // Calculate hours until full drain at current rate
+    if (stats.projectedHourlyDrainPercent > 0) {
+      stats.projectedHoursUntilFullDrain = 100 / stats.projectedHourlyDrainPercent;
+    } else {
+      stats.projectedHoursUntilFullDrain = Infinity;
+    }
+
+    stats.lastUpdated = Date.now();
+  }
+
+  private formatDuration(ms: number): string {
+    const seconds = Math.floor(ms / 1000);
+    const minutes = Math.floor(seconds / 60);
+    const hours = Math.floor(minutes / 60);
+
+    if (hours > 0) {
+      return `${hours}h ${minutes % 60}m ${seconds % 60}s`;
+    } else if (minutes > 0) {
+      return `${minutes}m ${seconds % 60}s`;
+    } else {
+      return `${seconds}s`;
+    }
   }
 }
 

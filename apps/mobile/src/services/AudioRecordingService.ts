@@ -75,7 +75,7 @@ class AudioRecordingService {
 
     try {
       await this.recording.stopAndUnloadAsync();
-    } catch (error) {
+    } catch (_error) {
       // Ignore stop errors if already stopped
     }
 

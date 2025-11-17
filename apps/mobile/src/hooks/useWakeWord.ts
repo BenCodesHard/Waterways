@@ -97,6 +97,9 @@ export interface WakeWordControls {
     totalDetections: number;
     lastDetectionTime: number | null;
   };
+
+  // Advanced features
+  voiceService: VoiceRecognitionService | null;
 }
 
 export function useWakeWord(config: WakeWordConfig): WakeWordControls {
@@ -392,7 +395,7 @@ export function useWakeWord(config: WakeWordConfig): WakeWordControls {
         });
       }
     };
-  }, [locale, maxAlternatives, wakeWord, threshold, clearRecordingTimers]);
+  }, [locale, maxAlternatives, wakeWord, threshold, clearRecordingTimers, updateState]);
 
   // Handle recognition results
   const handleResults = useCallback(
@@ -443,7 +446,6 @@ export function useWakeWord(config: WakeWordConfig): WakeWordControls {
       triggerWakeWordFlow,
       onTranscript,
       updateState,
-      stopAudioRecording,
     ]
   );
 
@@ -478,7 +480,6 @@ export function useWakeWord(config: WakeWordConfig): WakeWordControls {
       evaluateWakeWordMatch,
       triggerWakeWordFlow,
       onTranscript,
-      stopAudioRecording,
     ]
   );
 
@@ -641,5 +642,8 @@ export function useWakeWord(config: WakeWordConfig): WakeWordControls {
 
     // Debugging
     debugInfo,
+
+    // Voice service instance for advanced features (battery stats, etc.)
+    voiceService: voiceService.current,
   };
 }

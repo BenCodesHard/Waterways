@@ -23,7 +23,7 @@ import {
 import { Audio } from 'expo-av';
 import { useWakeWord, WakeWordState } from '../hooks/useWakeWord';
 import { WakeWordMatch, WakeWordSegmentMatch } from '../utils/stringMatching';
-import { RecognitionError } from '../services/VoiceRecognitionService';
+import { RecognitionError, BatteryUsageStats } from '../services/VoiceRecognitionService';
 import { RecordingResult } from '../services/AudioRecordingService';
 
 const WAKE_WORD = 'hey wade start recording';
@@ -72,6 +72,8 @@ function getStageColor(stage?: WakeWordMatch['stage']): string {
 
 export default function WakeWordScreen() {
   const [showDebug, setShowDebug] = useState(false);
+  const [showBatteryStats, setShowBatteryStats] = useState(false);
+  const [batteryStats, setBatteryStats] = useState<BatteryUsageStats | null>(null);
   const pulseAnim = useMemo(() => new Animated.Value(1), []);
 
   const wakeWord = useWakeWord({
@@ -196,6 +198,32 @@ export default function WakeWordScreen() {
       }
     };
   }, []);
+
+  // Update battery stats periodically when listening
+  useEffect(() => {
+    let interval: ReturnType<typeof setInterval> | null = null;
+    if (wakeWord.isListening || wakeWord.isRecording) {
+      // Update battery stats every 2 seconds while active
+      interval = setInterval(() => {
+        const stats = wakeWord.voiceService?.getBatteryStats();
+        if (stats) {
+          setBatteryStats(stats);
+        }
+      }, 2000);
+
+      // Get initial stats
+      const stats = wakeWord.voiceService?.getBatteryStats();
+      if (stats) {
+        setBatteryStats(stats);
+      }
+    }
+
+    return () => {
+      if (interval) {
+        clearInterval(interval);
+      }
+    };
+  }, [wakeWord.isListening, wakeWord.isRecording, wakeWord.voiceService]);
 
   const handleStopPlayback = useCallback(async () => {
     if (playbackRef.current) {
@@ -547,6 +575,219 @@ export default function WakeWordScreen() {
         <TouchableOpacity style={styles.debugToggle} onPress={() => setShowDebug(!showDebug)}>
           <Text style={styles.debugToggleText}>{showDebug ? '▼' : '▶'} Debug Info</Text>
         </TouchableOpacity>
+
+        {/* Battery Stats Toggle */}
+        <TouchableOpacity
+          style={styles.batteryToggle}
+          onPress={() => {
+            setShowBatteryStats(!showBatteryStats);
+            if (!showBatteryStats) {
+              const stats = wakeWord.voiceService?.getBatteryStats();
+              if (stats) setBatteryStats(stats);
+            }
+          }}
+        >
+          <Text style={styles.batteryToggleText}>
+            {showBatteryStats ? '▼' : '▶'} Battery Usage Statistics 🔋
+          </Text>
+        </TouchableOpacity>
+
+        {/* Battery Statistics Display */}
+        {showBatteryStats && batteryStats && (
+          <View style={styles.batteryStatsContainer}>
+            <Text style={styles.batteryStatsTitle}>⚡ Detailed Power Consumption</Text>
+
+            {/* Real-time Impact */}
+            <View style={styles.batterySection}>
+              <Text style={styles.batterySectionTitle}>📊 Current Impact</Text>
+              <View style={styles.batteryRow}>
+                <Text style={styles.batteryLabel}>Power Draw:</Text>
+                <Text style={[styles.batteryValue, styles.batteryHighlight]}>
+                  {batteryStats.currentListeningPowerMw.toFixed(1)} mW
+                </Text>
+              </View>
+              <View style={styles.batteryRow}>
+                <Text style={styles.batteryLabel}>Hourly Drain:</Text>
+                <Text style={[styles.batteryValue, styles.batteryHighlight]}>
+                  {batteryStats.projectedHourlyDrainPercent.toFixed(3)}%/hr
+                </Text>
+              </View>
+              <View style={styles.batteryRow}>
+                <Text style={styles.batteryLabel}>Runtime @ Current:</Text>
+                <Text style={[styles.batteryValue, styles.batteryHighlight]}>
+                  {batteryStats.projectedHoursUntilFullDrain.toFixed(1)} hours
+                </Text>
+              </View>
+            </View>
+
+            {/* Session Overview */}
+            <View style={styles.batterySection}>
+              <Text style={styles.batterySectionTitle}>⏱️ Session Duration</Text>
+              <View style={styles.batteryRow}>
+                <Text style={styles.batteryLabel}>Listening Time:</Text>
+                <Text style={styles.batteryValue}>
+                  {formatDuration(batteryStats.totalListeningTimeMs)}
+                </Text>
+              </View>
+              <View style={styles.batteryRow}>
+                <Text style={styles.batteryLabel}>Processing Time:</Text>
+                <Text style={styles.batteryValue}>
+                  {formatDuration(batteryStats.totalRecognizingTimeMs)}
+                </Text>
+              </View>
+              <View style={styles.batteryRow}>
+                <Text style={styles.batteryLabel}>Idle Time:</Text>
+                <Text style={styles.batteryValue}>
+                  {formatDuration(batteryStats.totalIdleTimeMs)}
+                </Text>
+              </View>
+            </View>
+
+            {/* Power Breakdown */}
+            <View style={styles.batterySection}>
+              <Text style={styles.batterySectionTitle}>🔌 Power Consumption</Text>
+              <View style={styles.batteryRow}>
+                <Text style={styles.batteryLabel}>Listening:</Text>
+                <Text style={styles.batteryValue}>
+                  {batteryStats.estimatedListeningPowerMwh.toFixed(3)} mWh
+                </Text>
+              </View>
+              <View style={styles.batteryRow}>
+                <Text style={styles.batteryLabel}>Processing:</Text>
+                <Text style={styles.batteryValue}>
+                  {batteryStats.estimatedRecognizingPowerMwh.toFixed(3)} mWh
+                </Text>
+              </View>
+              <View style={styles.batteryRow}>
+                <Text style={styles.batteryLabel}>Idle:</Text>
+                <Text style={styles.batteryValue}>
+                  {batteryStats.estimatedIdlePowerMwh.toFixed(3)} mWh
+                </Text>
+              </View>
+              <View style={[styles.batteryRow, styles.batteryTotalRow]}>
+                <Text style={styles.batteryLabelBold}>TOTAL:</Text>
+                <Text style={[styles.batteryValue, styles.batteryValueBold]}>
+                  {batteryStats.estimatedTotalPowerMwh.toFixed(3)} mWh
+                </Text>
+              </View>
+            </View>
+
+            {/* Battery Impact */}
+            <View style={styles.batterySection}>
+              <Text style={styles.batterySectionTitle}>🔋 Battery Impact (15 Wh typical)</Text>
+              <View style={styles.batteryRow}>
+                <Text style={styles.batteryLabel}>Battery Drained:</Text>
+                <Text style={[styles.batteryValue, styles.batteryDanger]}>
+                  {batteryStats.estimatedBatteryDrainPercent.toFixed(4)}%
+                </Text>
+              </View>
+              <View style={styles.batteryProgressBar}>
+                <View
+                  style={[
+                    styles.batteryProgressFill,
+                    {
+                      width: `${Math.min(batteryStats.estimatedBatteryDrainPercent * 10, 100)}%`,
+                      backgroundColor:
+                        batteryStats.estimatedBatteryDrainPercent > 1 ? '#FF3B30' : '#4CD964',
+                    },
+                  ]}
+                />
+              </View>
+            </View>
+
+            {/* Activity Stats */}
+            <View style={styles.batterySection}>
+              <Text style={styles.batterySectionTitle}>📈 Activity Counters</Text>
+              <View style={styles.batteryRow}>
+                <Text style={styles.batteryLabel}>Recognition Cycles:</Text>
+                <Text style={styles.batteryValue}>{batteryStats.recognitionCycles}</Text>
+              </View>
+              <View style={styles.batteryRow}>
+                <Text style={styles.batteryLabel}>Successful:</Text>
+                <Text style={styles.batteryValue}>{batteryStats.successfulRecognitions}</Text>
+              </View>
+              <View style={styles.batteryRow}>
+                <Text style={styles.batteryLabel}>Partial Results:</Text>
+                <Text style={styles.batteryValue}>{batteryStats.partialResultsReceived}</Text>
+              </View>
+              <View style={styles.batteryRow}>
+                <Text style={styles.batteryLabel}>Auto Restarts:</Text>
+                <Text style={styles.batteryValue}>{batteryStats.restarts}</Text>
+              </View>
+              <View style={styles.batteryRow}>
+                <Text style={styles.batteryLabel}>Error Recoveries:</Text>
+                <Text style={styles.batteryValue}>{batteryStats.errorRecoveries}</Text>
+              </View>
+              <View style={styles.batteryRow}>
+                <Text style={styles.batteryLabel}>Fatal Errors:</Text>
+                <Text style={styles.batteryValue}>{batteryStats.nonRecoverableErrors}</Text>
+              </View>
+            </View>
+
+            {/* Performance Metrics */}
+            <View style={styles.batterySection}>
+              <Text style={styles.batterySectionTitle}>⚡ Performance</Text>
+              <View style={styles.batteryRow}>
+                <Text style={styles.batteryLabel}>Avg Recognition:</Text>
+                <Text style={styles.batteryValue}>
+                  {batteryStats.averageRecognitionDurationMs.toFixed(0)} ms
+                </Text>
+              </View>
+              <View style={styles.batteryRow}>
+                <Text style={styles.batteryLabel}>Longest Recognition:</Text>
+                <Text style={styles.batteryValue}>{batteryStats.longestRecognitionMs} ms</Text>
+              </View>
+              <View style={styles.batteryRow}>
+                <Text style={styles.batteryLabel}>Avg Restart Delay:</Text>
+                <Text style={styles.batteryValue}>
+                  {batteryStats.averageRestartDelayMs.toFixed(0)} ms
+                </Text>
+              </View>
+            </View>
+
+            {/* Real-World Estimates */}
+            <View style={styles.batterySection}>
+              <Text style={styles.batterySectionTitle}>🌍 Real-World Estimates</Text>
+              <View style={styles.batteryRow}>
+                <Text style={styles.batteryLabel}>@ 100% Battery:</Text>
+                <Text style={styles.batteryValue}>
+                  {(100 / batteryStats.projectedHourlyDrainPercent).toFixed(1)} hours
+                </Text>
+              </View>
+              <View style={styles.batteryRow}>
+                <Text style={styles.batteryLabel}>@ 50% Battery:</Text>
+                <Text style={styles.batteryValue}>
+                  {(50 / batteryStats.projectedHourlyDrainPercent).toFixed(1)} hours
+                </Text>
+              </View>
+              <View style={styles.batteryRow}>
+                <Text style={styles.batteryLabel}>@ 20% Battery:</Text>
+                <Text style={styles.batteryValue}>
+                  {(20 / batteryStats.projectedHourlyDrainPercent).toFixed(1)} hours
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.batteryDisclaimer}>
+              <Text style={styles.batteryDisclaimerText}>
+                ⚠️ Estimates based on Android SpeechRecognizer benchmarks. Actual consumption varies
+                by device, microphone sensitivity, and background processes. Add 20-30% overhead for
+                real-world usage.
+              </Text>
+            </View>
+
+            <TouchableOpacity
+              style={styles.batteryResetButton}
+              onPress={() => {
+                wakeWord.voiceService?.resetBatteryStats();
+                const stats = wakeWord.voiceService?.getBatteryStats();
+                if (stats) setBatteryStats(stats);
+              }}
+            >
+              <Text style={styles.batteryResetButtonText}>Reset Statistics</Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
         {/* Debug Information */}
         {showDebug && (
@@ -1006,6 +1247,124 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#007AFF',
     fontWeight: '600',
+  },
+
+  // Battery Stats Toggle
+  batteryToggle: {
+    padding: 12,
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  batteryToggleText: {
+    fontSize: 14,
+    color: '#4CD964',
+    fontWeight: '600',
+  },
+
+  // Battery Stats Container
+  batteryStatsContainer: {
+    backgroundColor: '#1a1a1a',
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 16,
+  },
+  batteryStatsTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#4CD964',
+    marginBottom: 16,
+    textAlign: 'center',
+  },
+  batterySection: {
+    marginBottom: 16,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#333',
+  },
+  batterySectionTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FF9500',
+    marginBottom: 10,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  batteryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 4,
+  },
+  batteryLabel: {
+    fontSize: 13,
+    color: '#999',
+    fontWeight: '500',
+  },
+  batteryValue: {
+    fontSize: 13,
+    color: '#fff',
+    fontFamily: 'monospace',
+  },
+  batteryLabelBold: {
+    fontSize: 14,
+    color: '#fff',
+    fontWeight: '700',
+  },
+  batteryValueBold: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  batteryHighlight: {
+    color: '#4CD964',
+    fontWeight: '700',
+    fontSize: 14,
+  },
+  batteryDanger: {
+    color: '#FF3B30',
+    fontWeight: '700',
+  },
+  batteryTotalRow: {
+    marginTop: 8,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#444',
+  },
+  batteryProgressBar: {
+    height: 24,
+    backgroundColor: '#2a2a2a',
+    borderRadius: 12,
+    marginTop: 8,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: '#444',
+  },
+  batteryProgressFill: {
+    height: '100%',
+    borderRadius: 12,
+  },
+  batteryDisclaimer: {
+    backgroundColor: '#2a2a2a',
+    padding: 12,
+    borderRadius: 8,
+    marginTop: 8,
+    borderLeftWidth: 3,
+    borderLeftColor: '#FF9500',
+  },
+  batteryDisclaimerText: {
+    fontSize: 11,
+    color: '#999',
+    lineHeight: 16,
+  },
+  batteryResetButton: {
+    backgroundColor: '#FF3B30',
+    padding: 12,
+    borderRadius: 8,
+    marginTop: 12,
+    alignItems: 'center',
+  },
+  batteryResetButtonText: {
+    color: '#fff',
+    fontWeight: '600',
+    fontSize: 14,
   },
 
   // Debug Container
