@@ -161,7 +161,10 @@ class VoiceRecognitionService {
 
       // Set up event listeners AFTER confirming Voice module is available
       console.log('[VoiceService] Setting up event listeners');
-      
+
+      // Remove any previous listeners before reassigning
+      Voice.removeAllListeners();
+
       // Create bound handlers
       this.boundSpeechStart = this.handleSpeechStart.bind(this);
       this.boundSpeechEnd = this.handleSpeechEnd.bind(this);
@@ -169,27 +172,16 @@ class VoiceRecognitionService {
       this.boundSpeechPartialResults = this.handleSpeechPartialResults.bind(this);
       this.boundSpeechError = this.handleSpeechError.bind(this);
       this.boundSpeechRecognized = this.handleSpeechRecognized.bind(this);
-      
-      // Voice module uses NativeEventEmitter internally with _events registry
-      // Assign handlers directly to the _events object properties
-      const voiceEvents = (Voice as any)._events;
-      if (voiceEvents) {
-        voiceEvents.onSpeechStart = this.boundSpeechStart;
-        voiceEvents.onSpeechEnd = this.boundSpeechEnd;
-        voiceEvents.onSpeechResults = this.boundSpeechResults;
-        voiceEvents.onSpeechPartialResults = this.boundSpeechPartialResults;
-        voiceEvents.onSpeechError = this.boundSpeechError;
-        voiceEvents.onSpeechRecognized = this.boundSpeechRecognized;
-        
-        // Verify assignment
-        console.log('[VoiceService] Event listeners attached:', {
-          onSpeechStart: voiceEvents.onSpeechStart === this.boundSpeechStart,
-          onSpeechEnd: voiceEvents.onSpeechEnd === this.boundSpeechEnd,
-          onSpeechResults: voiceEvents.onSpeechResults === this.boundSpeechResults,
-        });
-      } else {
-        console.error('[VoiceService] Cannot access Voice._events');
-      }
+
+      // Assign handlers using the public API
+      Voice.onSpeechStart = this.boundSpeechStart;
+      Voice.onSpeechEnd = this.boundSpeechEnd;
+      Voice.onSpeechResults = this.boundSpeechResults;
+      Voice.onSpeechPartialResults = this.boundSpeechPartialResults;
+      Voice.onSpeechError = this.boundSpeechError;
+      Voice.onSpeechRecognized = this.boundSpeechRecognized;
+
+      console.log('[VoiceService] Event listeners attached via public API');
 
       // Apply configuration
       if (config) {
@@ -237,11 +229,14 @@ class VoiceRecognitionService {
       console.log('[VoiceService] Starting Voice.start with locale:', this.config.locale);
       console.log('[VoiceService] Continuous mode:', this.shouldContinue);
       console.log('[VoiceService] Current state before start:', this.state);
-      
+
       await Voice.start(this.config.locale || 'en-US');
 
       this.setState('listening');
-      console.log('[VoiceService] Started listening successfully, shouldContinue:', this.shouldContinue);
+      console.log(
+        '[VoiceService] Started listening successfully, shouldContinue:',
+        this.shouldContinue
+      );
       return true;
     } catch (error) {
       console.error('[VoiceService] Failed to start:', error);
@@ -345,7 +340,7 @@ class VoiceRecognitionService {
     try {
       const available = await Voice.isAvailable();
       console.log('[VoiceService] Voice.isAvailable():', available);
-      
+
       console.log('[VoiceService] Voice module methods:', {
         start: typeof Voice.start,
         stop: typeof Voice.stop,
@@ -353,7 +348,7 @@ class VoiceRecognitionService {
         destroy: typeof Voice.destroy,
         isAvailable: typeof Voice.isAvailable,
       });
-      
+
       console.log('[VoiceService] Voice module:', Voice);
     } catch (error) {
       console.error('[VoiceService] Error testing Voice module:', error);
@@ -366,12 +361,12 @@ class VoiceRecognitionService {
     console.log('[VoiceService] ===== SPEECH START EVENT FIRED =====');
     console.log('[VoiceService] Current state:', this.state);
     console.log('[VoiceService] shouldContinue:', this.shouldContinue);
-    
+
     if (this.shouldDebounce()) {
       console.log('[VoiceService] Event debounced');
       return;
     }
-    
+
     if (this.state !== 'listening' && this.state !== 'recognizing') {
       console.log('[VoiceService] Ignoring speech start - not actively listening');
       return;
@@ -393,7 +388,7 @@ class VoiceRecognitionService {
     this.callbacks.onEnd?.();
 
     // Restart if continuous mode and not manually stopped
-    if (this.shouldContinue && this.state !== 'stopping') {
+    if (this.shouldContinue) {
       console.log('[VoiceService] Scheduling restart for continuous listening');
       this.scheduleRestart();
     } else {
@@ -426,7 +421,7 @@ class VoiceRecognitionService {
     }
 
     // Restart if continuous mode
-    if (this.shouldContinue && this.state !== 'stopping') {
+    if (this.shouldContinue) {
       this.scheduleRestart();
     } else {
       this.setState('idle');
@@ -500,7 +495,7 @@ class VoiceRecognitionService {
     } else if (!isRecoverable) {
       this.setState('error');
     }
-  };
+  }
 
   private isRecoverableError(errorCode?: string | number): boolean {
     if (errorCode === undefined || errorCode === null) {

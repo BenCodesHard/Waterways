@@ -18,7 +18,7 @@
       "supportsTablet": true,
       "infoPlist": {
         "NSMicrophoneUsageDescription": "This app needs access to your microphone for wake word detection and voice recording.",
-        "NSSpeechRecognitionUsageDescription": "This app needs access to speech recognition to detect the wake word 'Hey Wade' and transcribe your speech."
+        "NSSpeechRecognitionUsageDescription": "This app needs access to speech recognition to detect the wake phrase 'Hey Wade, start recording' and transcribe your speech."
       }
     },
     "android": {

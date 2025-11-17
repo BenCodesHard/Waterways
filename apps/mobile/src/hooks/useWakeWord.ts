@@ -11,7 +11,7 @@
  * Usage:
  * ```tsx
  * const wakeWord = useWakeWord({
- *   wakeWord: 'hey wade',
+ *   wakeWord: 'hey wade start recording',
  *   onWakeWordDetected: () => console.log('Wake word detected!'),
  *   onTranscript: (text) => console.log('Transcribed:', text),
  * });
@@ -30,6 +30,10 @@ import VoiceRecognitionService, {
   RecognitionError,
   RecognitionState,
 } from '../services/VoiceRecognitionService';
+import AudioRecordingService, {
+  RecordingResult,
+  RecordingStopReason,
+} from '../services/AudioRecordingService';
 import { detectWakeWordWithVariations, WakeWordMatch } from '../utils/stringMatching';
 
 export type WakeWordState =
@@ -47,10 +51,17 @@ export interface WakeWordConfig {
   locale?: string;
   continuous?: boolean; // Keep listening after wake word
   maxAlternatives?: number;
+  secondaryThresholdOffset?: number;
+  boostedSensitivityDurationMs?: number;
+  primedWindowMs?: number;
+  minPrefixConfidence?: number;
   onWakeWordDetected?: (match: WakeWordMatch) => void;
   onTranscript?: (text: string, isFinal: boolean) => void;
   onError?: (error: RecognitionError) => void;
   onStateChange?: (state: WakeWordState) => void;
+  onRecordingComplete?: (recording: RecordingResult) => void;
+  recordingDelayMs?: number;
+  recordingDurationMs?: number;
 }
 
 export interface WakeWordControls {
@@ -64,12 +75,21 @@ export interface WakeWordControls {
   isListening: boolean;
   isRecording: boolean;
   isAvailable: boolean;
+  isAudioRecording: boolean;
 
   // Results
   partialTranscript: string;
   finalTranscript: string;
   lastWakeWordMatch: WakeWordMatch | null;
   lastError: RecognitionError | null;
+  recording: {
+    uri: string | null;
+    durationMillis: number;
+    reason: RecordingStopReason | null;
+    startedAt: number | null;
+    endedAt: number | null;
+  };
+  recordings: RecordingResult[];
 
   // Debugging
   debugInfo: {
@@ -86,10 +106,17 @@ export function useWakeWord(config: WakeWordConfig): WakeWordControls {
     locale = 'en-US',
     continuous = true,
     maxAlternatives = 5,
+    secondaryThresholdOffset = 0.12,
+    boostedSensitivityDurationMs = 4000,
+    primedWindowMs = 1800,
+    minPrefixConfidence = 0.78,
     onWakeWordDetected,
     onTranscript,
     onError,
     onStateChange,
+    onRecordingComplete,
+    recordingDelayMs = 1000,
+    recordingDurationMs = 10000,
   } = config;
 
   // State
@@ -99,6 +126,15 @@ export function useWakeWord(config: WakeWordConfig): WakeWordControls {
   const [finalTranscript, setFinalTranscript] = useState('');
   const [lastWakeWordMatch, setLastWakeWordMatch] = useState<WakeWordMatch | null>(null);
   const [lastError, setLastError] = useState<RecognitionError | null>(null);
+  const [recordings, setRecordings] = useState<RecordingResult[]>([]);
+  const [currentRecording, setCurrentRecording] = useState({
+    uri: null as string | null,
+    durationMillis: 0,
+    reason: null as RecordingStopReason | null,
+    startedAt: null as number | null,
+    endedAt: null as number | null,
+  });
+  const [isAudioRecording, setIsAudioRecording] = useState(false);
 
   // Debug state
   const [debugInfo, setDebugInfo] = useState({
@@ -109,9 +145,16 @@ export function useWakeWord(config: WakeWordConfig): WakeWordControls {
 
   // Refs for stable references
   const voiceService = useRef(VoiceRecognitionService.getInstance());
+  const audioService = useRef(AudioRecordingService.getInstance());
   const isRecordingMode = useRef(false);
   const transitionTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const recordingStartTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const recordingStopTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const ignoreResultsRef = useRef(false);
   const onStateChangeRef = useRef(onStateChange);
+  const primedUntilRef = useRef<number | null>(null);
+  const lastPrefixMatchRef = useRef<WakeWordMatch | null>(null);
+  const boostedUntilRef = useRef<number | null>(null);
 
   useEffect(() => {
     onStateChangeRef.current = onStateChange;
@@ -122,6 +165,195 @@ export function useWakeWord(config: WakeWordConfig): WakeWordControls {
     setState(newState);
     onStateChangeRef.current?.(newState);
   }, []);
+
+  const clearRecordingTimers = useCallback(() => {
+    if (recordingStartTimeout.current) {
+      clearTimeout(recordingStartTimeout.current);
+      recordingStartTimeout.current = null;
+    }
+    if (recordingStopTimeout.current) {
+      clearTimeout(recordingStopTimeout.current);
+      recordingStopTimeout.current = null;
+    }
+  }, []);
+
+  const stopAudioRecording = useCallback(
+    async (reason: RecordingStopReason) => {
+      const service = audioService.current;
+      clearRecordingTimers();
+
+      try {
+        if (service.isRecording()) {
+          const result = await service.stopRecording(reason);
+          setIsAudioRecording(false);
+
+          if (result) {
+            setCurrentRecording(result);
+            setRecordings((prev) => [result, ...prev]);
+            onRecordingComplete?.(result);
+          } else {
+            setCurrentRecording((prev) => ({
+              ...prev,
+              reason,
+              endedAt: Date.now(),
+            }));
+          }
+        } else {
+          setCurrentRecording((prev) => ({
+            ...prev,
+            reason,
+            endedAt: Date.now(),
+          }));
+          setIsAudioRecording(false);
+        }
+      } catch (error) {
+        console.error('[useWakeWord] Failed to stop audio recording:', error);
+      } finally {
+        isRecordingMode.current = false;
+        ignoreResultsRef.current = true;
+        updateState('processing');
+      }
+    },
+    [clearRecordingTimers, onRecordingComplete, updateState]
+  );
+
+  const startAudioRecording = useCallback(async () => {
+    try {
+      await audioService.current.startRecording();
+      setIsAudioRecording(true);
+      const startedAt = Date.now();
+      setCurrentRecording({
+        uri: null,
+        durationMillis: 0,
+        reason: null,
+        startedAt,
+        endedAt: null,
+      });
+      if (recordingDurationMs > 0) {
+        recordingStopTimeout.current = setTimeout(() => {
+          recordingStopTimeout.current = null;
+          void stopAudioRecording('timeout');
+        }, recordingDurationMs);
+      }
+    } catch (error) {
+      console.error('[useWakeWord] Failed to start audio recording:', error);
+      isRecordingMode.current = false;
+      updateState('error');
+    }
+  }, [recordingDurationMs, stopAudioRecording, updateState]);
+
+  const resetSensitivityGuards = useCallback(() => {
+    primedUntilRef.current = null;
+    lastPrefixMatchRef.current = null;
+    boostedUntilRef.current = null;
+  }, []);
+
+  const extendPrimedWindow = useCallback(
+    (match: WakeWordMatch) => {
+      primedUntilRef.current = Date.now() + primedWindowMs;
+      lastPrefixMatchRef.current = match;
+    },
+    [primedWindowMs]
+  );
+
+  const markBoostedSensitivity = useCallback(() => {
+    boostedUntilRef.current = Date.now() + boostedSensitivityDurationMs;
+  }, [boostedSensitivityDurationMs]);
+
+  const isPrimedActive = useCallback(() => {
+    return (primedUntilRef.current ?? 0) > Date.now();
+  }, []);
+
+  const isBoostedActive = useCallback(() => {
+    return (boostedUntilRef.current ?? 0) > Date.now();
+  }, []);
+
+  const getEffectiveThreshold = useCallback(() => {
+    if (isBoostedActive()) {
+      return Math.max(0.5, threshold - secondaryThresholdOffset);
+    }
+    if (isPrimedActive()) {
+      return Math.max(0.55, threshold - secondaryThresholdOffset / 2);
+    }
+    return threshold;
+  }, [isBoostedActive, isPrimedActive, threshold, secondaryThresholdOffset]);
+
+  const evaluateWakeWordMatch = useCallback(
+    (match: WakeWordMatch): { shouldTrigger: boolean; enrichedMatch: WakeWordMatch } => {
+      let shouldTrigger = match.isMatch;
+
+      if (match.stage === 'prefix') {
+        const prefixConfidence = match.segments?.prefix?.confidence ?? match.confidence;
+        if (prefixConfidence >= Math.max(minPrefixConfidence, threshold - 0.05)) {
+          extendPrimedWindow(match);
+        }
+      }
+
+      if (!shouldTrigger && isPrimedActive() && match.stage === 'full') {
+        const primedThreshold = Math.max(0.6, threshold - secondaryThresholdOffset / 2);
+        if (match.confidence >= primedThreshold) {
+          shouldTrigger = true;
+        }
+      }
+
+      if (
+        !shouldTrigger &&
+        match.confidence >= Math.max(0.6, threshold - secondaryThresholdOffset)
+      ) {
+        markBoostedSensitivity();
+      }
+
+      if (shouldTrigger) {
+        resetSensitivityGuards();
+        const enrichedMatch: WakeWordMatch = match.isMatch
+          ? match
+          : { ...match, isMatch: true, stage: match.stage ?? 'full' };
+        return { shouldTrigger: true, enrichedMatch };
+      }
+
+      return { shouldTrigger: false, enrichedMatch: match };
+    },
+    [
+      extendPrimedWindow,
+      isPrimedActive,
+      markBoostedSensitivity,
+      minPrefixConfidence,
+      resetSensitivityGuards,
+      secondaryThresholdOffset,
+      threshold,
+    ]
+  );
+
+  const triggerWakeWordFlow = useCallback(
+    (match: WakeWordMatch) => {
+      setLastWakeWordMatch(match);
+      setDebugInfo((prev) => ({
+        ...prev,
+        totalDetections: prev.totalDetections + 1,
+        lastDetectionTime: Date.now(),
+      }));
+
+      updateState('detected');
+      onWakeWordDetected?.(match);
+
+      isRecordingMode.current = true;
+      setPartialTranscript('');
+      setFinalTranscript('');
+      ignoreResultsRef.current = false;
+      clearRecordingTimers();
+
+      transitionTimeout.current = setTimeout(() => {
+        updateState('recording');
+        transitionTimeout.current = null;
+      }, recordingDelayMs);
+
+      recordingStartTimeout.current = setTimeout(() => {
+        void startAudioRecording();
+        recordingStartTimeout.current = null;
+      }, recordingDelayMs);
+    },
+    [clearRecordingTimers, onWakeWordDetected, recordingDelayMs, startAudioRecording, updateState]
+  );
 
   // Initialize service
   useEffect(() => {
@@ -153,8 +385,14 @@ export function useWakeWord(config: WakeWordConfig): WakeWordControls {
       if (transitionTimeout.current) {
         clearTimeout(transitionTimeout.current);
       }
+      clearRecordingTimers();
+      if (audioService.current.isRecording()) {
+        audioService.current.stopRecording('manual').catch(() => {
+          /* noop */
+        });
+      }
     };
-  }, [locale, maxAlternatives, wakeWord, threshold]);
+  }, [locale, maxAlternatives, wakeWord, threshold, clearRecordingTimers]);
 
   // Handle recognition results
   const handleResults = useCallback(
@@ -168,6 +406,10 @@ export function useWakeWord(config: WakeWordConfig): WakeWordControls {
         `[useWakeWord] Results - Mode: ${isRecordingMode.current ? 'recording' : 'listening'}, Text: "${text}"`
       );
 
+      if (!isRecordingMode.current && ignoreResultsRef.current) {
+        return;
+      }
+
       if (isRecordingMode.current) {
         // Recording mode - capture transcription
         setFinalTranscript(text);
@@ -180,37 +422,29 @@ export function useWakeWord(config: WakeWordConfig): WakeWordControls {
         }
       } else {
         // Listening mode - check for wake word
-        const match = detectWakeWordWithVariations(text, wakeWord, threshold);
+        const effectiveThreshold = getEffectiveThreshold();
+        const match = detectWakeWordWithVariations(text, wakeWord, effectiveThreshold);
+        const { shouldTrigger, enrichedMatch } = evaluateWakeWordMatch(match);
 
         console.log(
-          `[useWakeWord] Wake word check - Match: ${match.isMatch}, Confidence: ${match.confidence.toFixed(2)}`
+          `[useWakeWord] Wake check - Stage: ${match.stage ?? 'unknown'} | Confidence: ${match.confidence.toFixed(2)} | Trigger: ${shouldTrigger}`
         );
 
-        if (match.isMatch) {
-          // Wake word detected!
-          setLastWakeWordMatch(match);
-          setDebugInfo((prev) => ({
-            ...prev,
-            totalDetections: prev.totalDetections + 1,
-            lastDetectionTime: Date.now(),
-          }));
-
-          updateState('detected');
-          onWakeWordDetected?.(match);
-
-          // Transition to recording mode
-          isRecordingMode.current = true;
-          setPartialTranscript('');
-          setFinalTranscript('');
-
-          // Brief pause before continuing (allows for better audio segmentation)
-          transitionTimeout.current = setTimeout(() => {
-            updateState('recording');
-          }, 200);
+        if (shouldTrigger) {
+          triggerWakeWordFlow(enrichedMatch);
         }
       }
     },
-    [wakeWord, threshold, continuous, onWakeWordDetected, onTranscript, updateState]
+    [
+      wakeWord,
+      continuous,
+      getEffectiveThreshold,
+      evaluateWakeWordMatch,
+      triggerWakeWordFlow,
+      onTranscript,
+      updateState,
+      stopAudioRecording,
+    ]
   );
 
   // Handle partial results
@@ -225,21 +459,27 @@ export function useWakeWord(config: WakeWordConfig): WakeWordControls {
         // Show partial transcription
         onTranscript?.(text, false);
       } else {
-        // In listening mode, check partial results for wake word too (faster response)
-        const match = detectWakeWordWithVariations(text, wakeWord, threshold);
+        // In listening mode, check partial results for faster response
+        const effectiveThreshold = getEffectiveThreshold();
+        const match = detectWakeWordWithVariations(text, wakeWord, effectiveThreshold);
+        const { shouldTrigger, enrichedMatch } = evaluateWakeWordMatch(match);
 
-        if (match.isMatch && match.confidence >= 0.9) {
-          // High confidence partial match - trigger immediately
+        if (shouldTrigger) {
           console.log(
-            `[useWakeWord] Wake word detected in partial results (confidence: ${match.confidence.toFixed(2)})`
+            `[useWakeWord] Wake word detected (partial) - Stage: ${match.stage ?? 'unknown'} | Confidence: ${match.confidence.toFixed(2)}`
           );
-          handleResults([
-            { text, confidence: match.confidence, isFinal: false, timestamp: Date.now() },
-          ]);
+          triggerWakeWordFlow(enrichedMatch);
         }
       }
     },
-    [wakeWord, threshold, onTranscript, handleResults]
+    [
+      wakeWord,
+      getEffectiveThreshold,
+      evaluateWakeWordMatch,
+      triggerWakeWordFlow,
+      onTranscript,
+      stopAudioRecording,
+    ]
   );
 
   // Handle errors
@@ -286,6 +526,7 @@ export function useWakeWord(config: WakeWordConfig): WakeWordControls {
           break;
         case 'listening':
           if (!isRecordingMode.current) {
+            ignoreResultsRef.current = false;
             updateState('listening');
           }
           break;
@@ -310,6 +551,13 @@ export function useWakeWord(config: WakeWordConfig): WakeWordControls {
     setFinalTranscript('');
     setLastError(null);
     setDebugInfo((prev) => ({ ...prev, consecutiveErrors: 0 }));
+    ignoreResultsRef.current = false;
+    resetSensitivityGuards();
+    clearRecordingTimers();
+    if (audioService.current.isRecording()) {
+      await audioService.current.stopRecording('manual');
+    }
+    setIsAudioRecording(false);
 
     updateState('initializing');
 
@@ -334,6 +582,8 @@ export function useWakeWord(config: WakeWordConfig): WakeWordControls {
     handleError,
     handleServiceStateChange,
     updateState,
+    clearRecordingTimers,
+    resetSensitivityGuards,
   ]);
 
   // Stop listening
@@ -343,10 +593,15 @@ export function useWakeWord(config: WakeWordConfig): WakeWordControls {
       transitionTimeout.current = null;
     }
 
+    clearRecordingTimers();
+    if (audioService.current.isRecording()) {
+      await stopAudioRecording('manual');
+    }
     isRecordingMode.current = false;
+    resetSensitivityGuards();
     await voiceService.current.stop();
     updateState('idle');
-  }, [updateState]);
+  }, [clearRecordingTimers, resetSensitivityGuards, stopAudioRecording, updateState]);
 
   // Reset to initial state
   const reset = useCallback(() => {
@@ -360,7 +615,8 @@ export function useWakeWord(config: WakeWordConfig): WakeWordControls {
       totalDetections: 0,
       lastDetectionTime: null,
     });
-  }, []);
+    resetSensitivityGuards();
+  }, [resetSensitivityGuards]);
 
   return {
     // Control methods
@@ -373,12 +629,15 @@ export function useWakeWord(config: WakeWordConfig): WakeWordControls {
     isListening: state === 'listening' || state === 'detected',
     isRecording: state === 'recording' || state === 'processing',
     isAvailable,
+    isAudioRecording,
 
     // Results
     partialTranscript,
     finalTranscript,
     lastWakeWordMatch,
     lastError,
+    recording: currentRecording,
+    recordings,
 
     // Debugging
     debugInfo,

@@ -88,7 +88,72 @@ export interface WakeWordMatch {
   confidence: number;
   matchedText?: string;
   position?: number;
+  pattern?: string;
+  stage?: 'prefix' | 'full' | 'variation';
+  source?: 'primary' | 'variation' | 'profile';
+  segments?: {
+    prefix?: WakeWordSegmentMatch;
+    suffix?: WakeWordSegmentMatch;
+  };
 }
+
+export interface WakeWordSegmentMatch {
+  confidence: number;
+  matchedText?: string;
+  position?: number;
+  pattern?: string;
+}
+
+interface WakePhraseSegmentProfile {
+  canonical: string;
+  variations?: string[];
+  threshold?: number;
+}
+
+export interface WakePhraseProfile {
+  full: WakePhraseSegmentProfile;
+  prefix?: WakePhraseSegmentProfile;
+  suffix?: WakePhraseSegmentProfile;
+}
+
+export const WAKE_PHRASE_PROFILES: Record<string, WakePhraseProfile> = {
+  'hey wade start recording': {
+    full: {
+      canonical: 'hey wade start recording',
+      threshold: 0.9,
+      variations: [
+        'hey wade start recording',
+        'hey wait start recording',
+        'hey weight start recording',
+        'hey wade start the recording',
+        'hey wade start recording now',
+        'hey way start recording',
+        'hey wade start recording please',
+        'hey wade start recording audio',
+        'hey wade start recoding',
+      ],
+    },
+    prefix: {
+      canonical: 'hey wade',
+      threshold: 0.82,
+      variations: ['hey wade', 'hey wait', 'hey weight', 'hey way', 'hey wadee', 'hay wade'],
+    },
+    suffix: {
+      canonical: 'start recording',
+      threshold: 0.84,
+      variations: [
+        'start recording',
+        'start the recording',
+        'start recording now',
+        'start recording please',
+        'start recording audio',
+        'start recording voice',
+        'begin recording',
+        'start recoding',
+      ],
+    },
+  },
+};
 
 export function detectWakeWord(
   text: string,
@@ -106,6 +171,7 @@ export function detectWakeWord(
       confidence: 1.0,
       matchedText: normalizedWakeWord,
       position,
+      pattern: normalizedWakeWord,
     };
   }
 
@@ -116,6 +182,7 @@ export function detectWakeWord(
   let bestMatch: WakeWordMatch = {
     isMatch: false,
     confidence: 0,
+    pattern: normalizedWakeWord,
   };
 
   // Sliding window to check all possible phrase positions
@@ -129,6 +196,7 @@ export function detectWakeWord(
         confidence: similarity,
         matchedText: window,
         position: i,
+        pattern: normalizedWakeWord,
       };
     }
   }
@@ -143,6 +211,7 @@ export function detectWakeWord(
           confidence: similarity,
           matchedText: word,
           position: index,
+          pattern: normalizedWakeWord,
         };
       }
     });
@@ -157,10 +226,164 @@ export function detectWakeWord(
  */
 export const WAKE_WORD_VARIATIONS: Record<string, string[]> = {
   'hey wade': ['hey wait', 'hey wade', 'a wade', 'hey way', 'hey waid', 'hey weighed'],
+  'hey wade start recording': [
+    'hey wait start recording',
+    'hey weight start recording',
+    'hey wade start the recording',
+    'hey wade start recording now',
+    'hey way start recording',
+    'hey wade start recoding',
+    'hey wade start recording please',
+    'hey wade start recording audio',
+  ],
   alexa: ['alex', 'a lexa', 'alexis'],
   siri: ['seri', 'syria', 'serie'],
   'ok google': ['okay google', 'ok googol', 'okay googol'],
 };
+
+function detectWakeWordWithProfile(
+  text: string,
+  normalizedWakeWord: string,
+  profile: WakePhraseProfile,
+  fallbackThreshold: number
+): WakeWordMatch {
+  const fullCandidates = buildCandidateList(profile.full, normalizedWakeWord);
+  const prefixCandidates = buildCandidateList(profile.prefix);
+  const suffixCandidates = buildCandidateList(profile.suffix);
+
+  const fullMatch = evaluateCandidates(
+    text,
+    fullCandidates,
+    profile.full.threshold ?? fallbackThreshold
+  );
+  const prefixMatch = prefixCandidates.length
+    ? evaluateCandidates(text, prefixCandidates, profile.prefix?.threshold ?? fallbackThreshold)
+    : undefined;
+  const suffixMatch = suffixCandidates.length
+    ? evaluateCandidates(text, suffixCandidates, profile.suffix?.threshold ?? fallbackThreshold)
+    : undefined;
+
+  const segments = buildSegments(prefixMatch, suffixMatch);
+
+  if (fullMatch.isMatch) {
+    return {
+      ...fullMatch,
+      stage: 'full',
+      source: 'profile',
+      segments,
+    };
+  }
+
+  if (
+    prefixMatch &&
+    profile.prefix &&
+    prefixMatch.confidence >= (profile.prefix.threshold ?? fallbackThreshold)
+  ) {
+    return {
+      ...prefixMatch,
+      stage: 'prefix',
+      source: 'profile',
+      segments,
+    };
+  }
+
+  const fallbackMatch = [fullMatch, prefixMatch, suffixMatch].reduce<WakeWordMatch>(
+    (best, candidate) => {
+      if (!candidate || candidate.confidence <= best.confidence) {
+        return best;
+      }
+      return candidate;
+    },
+    { isMatch: false, confidence: 0, pattern: normalizedWakeWord }
+  );
+
+  return {
+    ...fallbackMatch,
+    source: 'profile',
+    segments,
+  };
+}
+
+function buildCandidateList(
+  segment?: WakePhraseSegmentProfile,
+  fallbackCanonical?: string
+): string[] {
+  if (!segment) {
+    return [];
+  }
+
+  const values = new Set<string>();
+  const canonical = segment.canonical || fallbackCanonical;
+  if (canonical) {
+    values.add(normalizeText(canonical));
+  }
+
+  (segment.variations || []).forEach((variation) => {
+    const normalized = normalizeText(variation);
+    if (normalized) {
+      values.add(normalized);
+    }
+  });
+
+  return Array.from(values);
+}
+
+function evaluateCandidates(text: string, candidates: string[], threshold: number): WakeWordMatch {
+  let bestMatch: WakeWordMatch = {
+    isMatch: false,
+    confidence: 0,
+    pattern: candidates[0] ?? '',
+  };
+
+  for (const candidate of candidates) {
+    const match = detectWakeWord(text, candidate, threshold);
+
+    if (match.confidence > bestMatch.confidence) {
+      bestMatch = {
+        ...match,
+        pattern: candidate,
+      };
+    }
+  }
+
+  return bestMatch;
+}
+
+function buildSegments(
+  prefixMatch?: WakeWordMatch,
+  suffixMatch?: WakeWordMatch
+): WakeWordMatch['segments'] | undefined {
+  const segments: WakeWordMatch['segments'] = {};
+
+  const prefixSegment = toSegmentMatch(prefixMatch);
+  const suffixSegment = toSegmentMatch(suffixMatch);
+
+  if (prefixSegment) {
+    segments.prefix = prefixSegment;
+  }
+  if (suffixSegment) {
+    segments.suffix = suffixSegment;
+  }
+
+  if (!segments.prefix && !segments.suffix) {
+    return undefined;
+  }
+
+  return segments;
+}
+
+function toSegmentMatch(match?: WakeWordMatch): WakeWordSegmentMatch | undefined {
+  if (!match || match.confidence <= 0) {
+    return undefined;
+  }
+
+  return {
+    confidence: match.confidence,
+    matchedText: match.matchedText,
+    position: match.position,
+    pattern: match.pattern,
+  };
+}
 
 /**
  * Check if text matches any known variation of the wake word
@@ -170,26 +393,45 @@ export function detectWakeWordWithVariations(
   wakeWord: string,
   threshold: number = 0.85
 ): WakeWordMatch {
-  const _normalizedText = normalizeText(text);
-  const _normalizedWakeWord = normalizeText(wakeWord);
+  const normalizedWakeWord = normalizeText(wakeWord);
+  const profile = WAKE_PHRASE_PROFILES[normalizedWakeWord];
 
-  // Check primary wake word
-  const primaryMatch = detectWakeWord(text, wakeWord, threshold);
-  if (primaryMatch.isMatch) {
-    return primaryMatch;
+  if (profile) {
+    return detectWakeWordWithProfile(text, normalizedWakeWord, profile, threshold);
   }
 
-  // Check known variations
-  const variations = WAKE_WORD_VARIATIONS[_normalizedWakeWord] || [];
+  const primaryMatch = detectWakeWord(text, wakeWord, threshold);
+  if (primaryMatch.isMatch) {
+    return { ...primaryMatch, source: 'primary' };
+  }
+
+  const variations = WAKE_WORD_VARIATIONS[normalizedWakeWord] || [];
+  let bestVariation: WakeWordMatch | null = null;
+
   for (const variation of variations) {
     const variationMatch = detectWakeWord(text, variation, threshold);
+
+    if (!bestVariation || variationMatch.confidence > bestVariation.confidence) {
+      bestVariation = variationMatch;
+    }
+
     if (variationMatch.isMatch) {
       return {
         ...variationMatch,
-        confidence: variationMatch.confidence * 0.95, // Slightly lower confidence for variations
+        confidence: variationMatch.confidence * 0.95,
+        stage: 'variation',
+        source: 'variation',
       };
     }
   }
 
-  return primaryMatch;
+  if (bestVariation) {
+    return {
+      ...bestVariation,
+      confidence: bestVariation.confidence * 0.95,
+      source: 'variation',
+    };
+  }
+
+  return { ...primaryMatch, source: 'primary' };
 }
