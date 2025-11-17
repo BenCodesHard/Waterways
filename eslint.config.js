@@ -38,6 +38,10 @@ module.exports = [
         document: 'readonly',
         navigator: 'readonly',
         console: 'readonly',
+        setTimeout: 'readonly',
+        clearTimeout: 'readonly',
+        setInterval: 'readonly',
+        clearInterval: 'readonly',
         // Node globals
         process: 'readonly',
         __dirname: 'readonly',

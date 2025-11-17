@@ -2,6 +2,7 @@ import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, Text, View } from 'react-native';
 import { useEffect, useState } from 'react';
 import { initializeDatabase } from './src/database/init';
+import WakeWordScreen from './src/screens/WakeWordScreen';
 
 export default function App() {
   const [dbInitialized, setDbInitialized] = useState(false);
@@ -40,8 +41,7 @@ export default function App() {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.successText}>✓ Database initialized!</Text>
-      <Text>Waterways App Ready</Text>
+      <WakeWordScreen />
       <StatusBar style="auto" />
     </View>
   );
@@ -51,9 +51,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#fff',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 20,
   },
   loadingText: {
     fontSize: 16,
