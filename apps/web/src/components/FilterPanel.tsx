@@ -58,7 +58,7 @@ export function FilterPanel({ filters, onFilterChange, observationTypes }: Filte
       month: '',
       types: [],
       keywords: '',
-      myProjects: '',
+      myProjects: false,
     });
   };
 

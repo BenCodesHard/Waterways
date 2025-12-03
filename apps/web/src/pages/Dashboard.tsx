@@ -3,7 +3,7 @@ import { MapView } from '../components/MapView';
 import { FilterOptions } from '../components/FilterPanel';
 import { ObservationDetails } from '../components/ObservationDetails';
 import { Header } from '../components/Header';
-import { mockObservations } from '../utils/mockData';
+import { fetchObservations } from '../api/observations';
 import { exportToCSV } from '../utils/csvExport';
 import { Observation } from '../types/observation';
 import { toast } from 'sonner';
@@ -13,7 +13,8 @@ import { LoginPage } from './LoginPage';
 export function Dashboard() {
   const { user } = useAuth();
   const [showLogin, setShowLogin] = useState(false);
-  const [observations, setObservations] = useState<Observation[]>(mockObservations);
+  const [observations, setObservations] = useState<Observation[]>([]);
+  const [loading, setLoading] = useState(true);
   const [bannedUsers, setBannedUsers] = useState<Set<string>>(new Set());
   const [filteredUserId, setFilteredUserId] = useState<string | null>(null);
   const [filters, setFilters] = useState<FilterOptions>({
@@ -25,6 +26,37 @@ export function Dashboard() {
   });
   const [selectedObservation, setSelectedObservation] = useState<Observation | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
+
+  // Load observations from Supabase
+  useEffect(() => {
+    let cancelled = false;
+
+    (async () => {
+      try {
+        setLoading(true);
+        const data = await fetchObservations();
+        console.log('Supabase observations:', data);
+
+
+        if (!cancelled) {
+          // Optional: fall back to mock data if nothing in DB
+          // setObservations(data.length ? data : mockObservations);
+          setObservations(data);
+        }
+      } catch (err) {
+        console.error('Failed to load observations:', err);
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
 
   // Reset showLogin when user state changes
   useEffect(() => {
@@ -187,4 +219,5 @@ export function Dashboard() {
       />
     </div>
   );
+  
 }

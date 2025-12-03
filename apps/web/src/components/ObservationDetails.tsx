@@ -152,11 +152,7 @@ export function ObservationDetails({
               <div>
                 <p className="text-sm text-muted-foreground">Date</p>
                 <p className="text-sm">
-                  {new Date(observation.date).toLocaleDateString('en-GB', {
-                    year: 'numeric',
-                    month: 'long',
-                    day: 'numeric',
-                  })}
+                  {observation.date}
                 </p>
               </div>
             </div>
