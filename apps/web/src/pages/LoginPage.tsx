@@ -26,7 +26,7 @@ export function LoginPage({ onSuccess, onNavigateToHome }: LoginPageProps) {
       await signIn(email, password);
       toast.success('Successfully signed in!');
       onSuccess();
-    } catch (error) {
+    } catch {
       toast.error('Failed to sign in. Please try again.');
     } finally {
       setLoading(false);
@@ -41,7 +41,7 @@ export function LoginPage({ onSuccess, onNavigateToHome }: LoginPageProps) {
       await signUp(name, email, password);
       toast.success('Account created successfully!');
       onSuccess();
-    } catch (error) {
+    } catch {
       toast.error('Failed to create account. Please try again.');
     } finally {
       setLoading(false);
@@ -54,11 +54,11 @@ export function LoginPage({ onSuccess, onNavigateToHome }: LoginPageProps) {
 
     try {
       // Mock forgot password functionality
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await new Promise((resolve) => globalThis.setTimeout(resolve, 1000));
       toast.success('Password reset link sent to your email!');
       setIsForgotPassword(false);
       setEmail('');
-    } catch (error) {
+    } catch {
       toast.error('Failed to send reset link. Please try again.');
     } finally {
       setLoading(false);
@@ -68,12 +68,12 @@ export function LoginPage({ onSuccess, onNavigateToHome }: LoginPageProps) {
   // Forgot Password View
   if (isForgotPassword) {
     return (
-      <div className="bg-white relative size-full">
+      <div className="bg-white relative min-h-screen">
         {/* Background Image */}
         <div className="absolute inset-0">
           <img
             alt=""
-            className="absolute inset-0 max-w-none object-center object-cover pointer-events-none size-full"
+            className="absolute inset-0 w-full h-full object-cover"
             src={imgImageWithFallback}
           />
         </div>
@@ -180,12 +180,12 @@ export function LoginPage({ onSuccess, onNavigateToHome }: LoginPageProps) {
 
   if (isSignUp) {
     return (
-      <div className="bg-white relative size-full">
+      <div className="bg-white relative min-h-screen">
         {/* Background Image */}
         <div className="absolute inset-0">
           <img
             alt=""
-            className="absolute inset-0 max-w-none object-center object-cover pointer-events-none size-full"
+            className="absolute inset-0 max-w-none object-center object-cover pointer-events-none w-full h-full"
             src={imgImageWithFallback}
           />
         </div>
@@ -321,12 +321,12 @@ export function LoginPage({ onSuccess, onNavigateToHome }: LoginPageProps) {
   }
 
   return (
-    <div className="bg-white relative size-full">
+    <div className="bg-white relative min-h-screen">
       {/* Background Image */}
       <div className="absolute inset-0">
         <img
           alt=""
-          className="absolute inset-0 max-w-none object-center object-cover pointer-events-none size-full"
+          className="absolute inset-0 max-w-none object-center object-cover pointer-events-none w-full h-full"
           src={imgImageWithFallback}
         />
       </div>

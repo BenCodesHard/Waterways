@@ -13,7 +13,7 @@ import {
   DropdownMenuCheckboxItem,
 } from './ui/dropdown-menu';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from './ui/dialog';
-import { Download, User, LogOut, LogIn, UserPlus, ChevronDown } from 'lucide-react';
+import { Download, User, LogOut, LogIn, ChevronDown } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { SignIn } from '../pages/SignIn';
 import { SignUp } from '../pages/SignUp';
@@ -221,7 +221,7 @@ export function Header({
                       key={type}
                       checked={filters.types.includes(type)}
                       onCheckedChange={() => handleTypeToggle(type)}
-                      onSelect={(e: { preventDefault: () => any }) => e.preventDefault()}
+                      onSelect={(e: globalThis.Event) => e.preventDefault()}
                     >
                       {type}
                     </DropdownMenuCheckboxItem>
@@ -278,7 +278,9 @@ export function Header({
       {/* Auth Dialogs */}
       <Dialog
         open={authDialog === 'signin'}
-        onOpenChange={(open: any) => !open && setAuthDialog(null)}
+        onOpenChange={(open: boolean) => {
+          if (!open) setAuthDialog(null);
+        }}
       >
         <DialogContent className="max-w-md">
           <DialogTitle className="sr-only">Sign In</DialogTitle>
@@ -294,7 +296,9 @@ export function Header({
 
       <Dialog
         open={authDialog === 'signup'}
-        onOpenChange={(open: any) => !open && setAuthDialog(null)}
+        onOpenChange={(open: boolean) => {
+          if (!open) setAuthDialog(null);
+        }}
       >
         <DialogContent className="max-w-md">
           <DialogTitle className="sr-only">Sign Up</DialogTitle>

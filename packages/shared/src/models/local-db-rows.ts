@@ -16,13 +16,15 @@ export interface Trip {
   id: string;
   user_id: string;
   project_id: string | null;
+  created_at: number;
   start_time: number | null;
   end_time: number | null;
   start_latitude: number | null;
   start_longitude: number | null;
   end_latitude: number | null;
   end_longitude: number | null;
-  created_at: number;
+  sync_status: string | null;
+  last_synced_at: number;
 }
 
 /**
@@ -30,13 +32,20 @@ export interface Trip {
  */
 export interface Observation {
   id: string;
-  trip_id: string;
   user_id: string;
-  latitude: number | null;
+  trip_id: string;
+  latitude: null;
   longitude: number | null;
+  created_at: number;
+  audio_media_id: string | null;
+  audio_transcribed: boolean | false;
   observation: string | null;
   category_id: string | null;
-  created_at: number;
+  direction: string | null;
+  local_media_id: string | null;
+  sync_status: string;
+  multimedia_url: string | null;
+  last_synced_at: number;
 }
 
 /**
@@ -44,10 +53,23 @@ export interface Observation {
  */
 export interface ObservationMedia {
   id: string;
+  created_at: number;
   observation_id: string;
   local_file_path: string;
   media_type: string | null;
   file_size: number | null;
-  display_order: number | null;
-  created_at: number;
+  sync_status: string;
+  last_synced_at: number;
+}
+
+/**
+ * Represents a sync log record in the local SQLite database.
+ */
+export interface SyncLog {
+  id: number;
+  table_name: string;
+  record_id: string;
+  status: string;
+  timestamp: number;
+  error_message: string | null;
 }

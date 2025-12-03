@@ -2,5 +2,13 @@
   "extends": ["../../tsconfig.json", "expo/tsconfig.base"],
   "compilerOptions": {
     "strict": true
-  }
+  },
+  "include": [
+    "**/*.ts",
+    "**/*.tsx",
+    ".expo/types/**/*.ts",
+    "expo-env.d.ts",
+    "../../packages/shared/src/database/schema.ts",
+    "../../packages/shared/src/models/local-db-rows.ts"
+  ]
 }
