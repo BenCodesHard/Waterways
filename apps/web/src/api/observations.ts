@@ -5,9 +5,7 @@ import type { Observation } from '../types/observation';
 // EWKB geography(POINT) comes back from Supabase as a hex string like:
 // "0101000020E6100000BE9F1A2FDD6856C0A089B0E1E95D4540"
 // This function parses that into { lat, lng }.
-function parseEwkbPoint(
-  ewkb: string | null | unknown
-): { lat: number; lng: number } {
+function parseEwkbPoint(ewkb: string | null | unknown): { lat: number; lng: number } {
   if (!ewkb || typeof ewkb !== 'string') {
     return { lat: 0, lng: 0 };
   }
@@ -95,10 +93,8 @@ type ObservationRow = {
  * into the Observation shape used by the dashboard.
  */
 export async function fetchObservations(): Promise<Observation[]> {
-  const { data, error } = await supabase
-    .from('observations')
-    .select(
-      `
+  const { data, error } = await supabase.from('observations').select(
+    `
       id,
       location,
       user_id,
@@ -131,7 +127,7 @@ export async function fetchObservations(): Promise<Observation[]> {
         email
       )
     `
-    );
+  );
 
   if (error) {
     console.error('Error fetching observations:', error);
@@ -146,11 +142,10 @@ export async function fetchObservations(): Promise<Observation[]> {
     const projectName = r.trips?.projects?.name ?? 'Untitled Project';
 
     const observerName = r.users
-      ? `${r.users.first_name ?? ''} ${r.users.last_name ?? ''}`.trim() ||
-        r.users.email
+      ? `${r.users.first_name ?? ''} ${r.users.last_name ?? ''}`.trim() || r.users.email
       : 'Unknown Observer';
 
-        // Use the raw string for the date part so it matches Supabase exactly
+    // Use the raw string for the date part so it matches Supabase exactly
     const createdRaw = r.created_at ?? '';
 
     // "2025-11-30T16:12:34.123456+00:00" -> "2025-11-30"
@@ -166,16 +161,13 @@ export async function fetchObservations(): Promise<Observation[]> {
       });
     }
 
-
     const photos =
       r.observation_media
         ?.filter((m) => m.media_type === 'image' || m.media_type === null)
         .map((m) => m.media_url) ?? [];
 
     const videos =
-      r.observation_media
-        ?.filter((m) => m.media_type === 'video')
-        .map((m) => m.media_url) ?? [];
+      r.observation_media?.filter((m) => m.media_type === 'video').map((m) => m.media_url) ?? [];
 
     return {
       id: r.id,

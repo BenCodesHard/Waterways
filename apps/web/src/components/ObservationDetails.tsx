@@ -151,9 +151,7 @@ export function ObservationDetails({
               <Calendar className="size-4 mt-0.5 text-muted-foreground shrink-0" />
               <div>
                 <p className="text-sm text-muted-foreground">Date</p>
-                <p className="text-sm">
-                  {observation.date}
-                </p>
+                <p className="text-sm">{observation.date}</p>
               </div>
             </div>
 

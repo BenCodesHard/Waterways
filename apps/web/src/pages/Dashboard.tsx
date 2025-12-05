@@ -14,7 +14,7 @@ export function Dashboard() {
   const { user } = useAuth();
   const [showLogin, setShowLogin] = useState(false);
   const [observations, setObservations] = useState<Observation[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [, setLoading] = useState(true);
   const [bannedUsers, setBannedUsers] = useState<Set<string>>(new Set());
   const [filteredUserId, setFilteredUserId] = useState<string | null>(null);
   const [filters, setFilters] = useState<FilterOptions>({
@@ -22,7 +22,7 @@ export function Dashboard() {
     month: '',
     types: [],
     keywords: '',
-    myProjects: '',
+    myProjects: false,
   });
   const [selectedObservation, setSelectedObservation] = useState<Observation | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -36,7 +36,6 @@ export function Dashboard() {
         setLoading(true);
         const data = await fetchObservations();
         console.log('Supabase observations:', data);
-
 
         if (!cancelled) {
           // Optional: fall back to mock data if nothing in DB
@@ -56,7 +55,6 @@ export function Dashboard() {
       cancelled = true;
     };
   }, []);
-
 
   // Reset showLogin when user state changes
   useEffect(() => {
@@ -109,8 +107,9 @@ export function Dashboard() {
 
       // My Projects filter (only show observations by logged-in user)
       if (filters.myProjects && user) {
-        // Match observer name with user name
-        if (obs.observerName.toLowerCase() !== user.name.toLowerCase()) {
+        const observerNameLower = obs.observerName.toLowerCase();
+        const userNameLower = user.name.toLowerCase();
+        if (!observerNameLower.includes(userNameLower)) {
           return false;
         }
       }
@@ -147,15 +146,6 @@ export function Dashboard() {
           .toLowerCase();
 
         if (!searchableText.includes(keywords)) {
-          return false;
-        }
-      }
-
-      // My Projects filter
-      if (filters.myProjects === 'my' && user) {
-        const observerNameLower = obs.observerName.toLowerCase();
-        const userNameLower = user.name.toLowerCase();
-        if (!observerNameLower.includes(userNameLower)) {
           return false;
         }
       }
@@ -220,5 +210,4 @@ export function Dashboard() {
       />
     </div>
   );
-  
 }

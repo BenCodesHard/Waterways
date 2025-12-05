@@ -67,8 +67,8 @@ export function Header({
   const { user, signOut } = useAuth();
   const [authDialog, setAuthDialog] = useState<AuthDialog>(null);
 
-  const handleFilterChange = (key: keyof FilterOptions, value: string) => {
-    onFilterChange({ ...filters, [key]: value });
+  const handleFilterChange = (key: keyof FilterOptions, value: string | boolean) => {
+    onFilterChange({ ...filters, [key]: value } as FilterOptions);
   };
 
   const handleTypeToggle = (type: string) => {
@@ -246,9 +246,9 @@ export function Header({
 
               {user && (
                 <Select
-                  value={filters.myProjects || 'all'}
+                  value={filters.myProjects ? 'my' : 'all'}
                   onValueChange={(value: string) =>
-                    handleFilterChange('myProjects', value === 'all' ? '' : value)
+                    handleFilterChange('myProjects', value === 'my')
                   }
                 >
                   <SelectTrigger className="w-[160px] bg-background">

@@ -12,7 +12,7 @@ export interface FilterOptions {
   month: string;
   types: string[];
   keywords: string;
-  myProjects: string;
+  myProjects: boolean;
 }
 
 interface FilterPanelProps {
