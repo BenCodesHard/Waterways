@@ -47,7 +47,7 @@ export const createProject = async (
 
     if (error) throw error;
 
-    const createdProject = data as Project;
+    const createdProject = data as unknown as Project;
 
     await supabase.from('project_membership').insert([
       {

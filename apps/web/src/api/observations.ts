@@ -5,9 +5,7 @@ import type { Observation } from '../types/observation';
 // EWKB geography(POINT) comes back from Supabase as a hex string like:
 // "0101000020E6100000BE9F1A2FDD6856C0A089B0E1E95D4540"
 // This function parses that into { lat, lng }.
-function parseEwkbPoint(
-  ewkb: string | null | unknown
-): { lat: number; lng: number } {
+function parseEwkbPoint(ewkb: string | null | unknown): { lat: number; lng: number } {
   if (!ewkb || typeof ewkb !== 'string') {
     return { lat: 0, lng: 0 };
   }
@@ -57,8 +55,8 @@ type ObservationRow = {
   trip_id: string | null;
   created_at: string;
   observation: string | null;
-  categories: string[] | null;        // new: text[] column
-  observation_media: string[] | null; // new: text[] column
+  categories: string[] | null;
+  observation_media: string[] | null;
 
   trips: {
     id: string;
@@ -84,10 +82,7 @@ type ObservationRow = {
  * into the Observation shape used by the dashboard.
  */
 export async function fetchObservations(): Promise<Observation[]> {
-  const { data, error } = await supabase
-    .from('observations')
-    .select(
-      `
+  const { data, error } = await supabase.from('observations').select(`
       id,
       location,
       user_id,
@@ -112,8 +107,7 @@ export async function fetchObservations(): Promise<Observation[]> {
         last_name,
         email
       )
-    `
-    );
+    `);
 
   if (error) {
     console.error('Error fetching observations:', error);
@@ -128,11 +122,9 @@ export async function fetchObservations(): Promise<Observation[]> {
     const projectName = r.trips?.projects?.name ?? 'Untitled Project';
 
     const observerName = r.users
-      ? `${r.users.first_name ?? ''} ${r.users.last_name ?? ''}`.trim() ||
-        r.users.email
+      ? `${r.users.first_name ?? ''} ${r.users.last_name ?? ''}`.trim() || r.users.email
       : 'Unknown Observer';
 
-    // Use raw created_at string for the date part to avoid timezone day-shift
     const createdRaw = r.created_at ?? '';
     const date = createdRaw ? createdRaw.slice(0, 10) : '';
 
@@ -148,7 +140,6 @@ export async function fetchObservations(): Promise<Observation[]> {
     const categories = Array.isArray(r.categories) ? r.categories : [];
     const media = Array.isArray(r.observation_media) ? r.observation_media : [];
 
-    // For now, treat all media as photos; adjust later if you start storing videos separately
     const photos: string[] = media;
     const videos: string[] = [];
 
@@ -168,7 +159,6 @@ export async function fetchObservations(): Promise<Observation[]> {
       userId: r.user_id ?? '',
       photos,
       videos,
-      // Use the first category as the "type", rest as additional tags
       type: categories[0] ?? 'Observation',
       keywords: categories,
     };
