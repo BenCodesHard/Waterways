@@ -37,6 +37,7 @@ export function Dashboard() {
         const data = await fetchObservations();
         console.log('Supabase observations:', data);
 
+
         if (!cancelled) {
           // Optional: fall back to mock data if nothing in DB
           // setObservations(data.length ? data : mockObservations);
@@ -55,6 +56,7 @@ export function Dashboard() {
       cancelled = true;
     };
   }, []);
+
 
   // Reset showLogin when user state changes
   useEffect(() => {
@@ -150,6 +152,7 @@ export function Dashboard() {
         }
       }
 
+
       return true;
     });
   }, [observations, bannedUsers, filteredUserId, filters, user]);
@@ -210,4 +213,5 @@ export function Dashboard() {
       />
     </div>
   );
+  
 }
