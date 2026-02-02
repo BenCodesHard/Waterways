@@ -67,6 +67,15 @@ export function Header({
   const { user, signOut } = useAuth();
   const [authDialog, setAuthDialog] = useState<AuthDialog>(null);
 
+  const handleSignOut = async () => {
+    try {
+      await signOut();
+      toast.success('Successfully signed out');
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to sign out');
+    }
+  };
+
   const handleFilterChange = (key: keyof FilterOptions, value: string) => {
     onFilterChange({ ...filters, [key]: value });
   };
@@ -133,13 +142,13 @@ export function Header({
                       </div>
                     </DropdownMenuLabel>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={signOut}>
+                    <DropdownMenuItem onClick={handleSignOut}>
                       <LogOut className="size-4 mr-2" />
                       Logout
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
-                <Button variant="outline" size="sm" onClick={signOut}>
+                <Button variant="outline" size="sm" onClick={handleSignOut}>
                   <LogOut className="size-4 mr-2" />
                   Logout
                 </Button>
