@@ -13,7 +13,7 @@ import {
   DropdownMenuCheckboxItem,
 } from './ui/dropdown-menu';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from './ui/dialog';
-import { Download, User, LogOut, LogIn, ChevronDown } from 'lucide-react';
+import { Download, User, LogOut, LogIn, ChevronDown, CalendarDays } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { SignIn } from '../pages/SignIn';
 import { SignUp } from '../pages/SignUp';
@@ -31,6 +31,7 @@ interface HeaderProps {
   filteredUserId?: string | null;
   filteredUserName?: string;
   onClearUserFilter?: () => void;
+  onDailyReportClick?: () => void;
 }
 
 type AuthDialog = 'signin' | 'signup' | null;
@@ -63,6 +64,7 @@ export function Header({
   filteredUserId,
   filteredUserName,
   onClearUserFilter,
+  onDailyReportClick,
 }: HeaderProps) {
   const { user, signOut } = useAuth();
   const [authDialog, setAuthDialog] = useState<AuthDialog>(null);
@@ -266,6 +268,10 @@ export function Header({
               <div className="text-sm text-muted-foreground whitespace-nowrap">
                 {filteredCount} of {totalCount} observations
               </div>
+              <Button onClick={onDailyReportClick} variant="outline" size="sm">
+                <CalendarDays className="size-4 mr-2" />
+                Daily Report
+              </Button>
               <Button onClick={handleExportClick} variant="outline" size="sm">
                 <Download className="size-4 mr-2" />
                 Export CSV

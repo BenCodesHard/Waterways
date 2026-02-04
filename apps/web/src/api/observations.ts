@@ -164,3 +164,101 @@ export async function fetchObservations(): Promise<Observation[]> {
     };
   });
 }
+
+/**
+ * Fetch observations from the last 24 hours from Supabase.
+ * Returns observations sorted by creation time (most recent first).
+ */
+export async function fetchDailyObservations(): Promise<Observation[]> {
+  const oneDayAgo = new Date();
+  oneDayAgo.setDate(oneDayAgo.getDate() - 1);
+  const oneDayAgoISO = oneDayAgo.toISOString();
+
+  const { data, error } = await supabase
+    .from('observations')
+    .select(
+      `
+      id,
+      location,
+      user_id,
+      trip_id,
+      created_at,
+      observation,
+      categories,
+      observation_media,
+      trips (
+        id,
+        start_time,
+        start_location,
+        project_id,
+        projects (
+          id,
+          name,
+          description
+        )
+      ),
+      users (
+        first_name,
+        last_name,
+        email
+      )
+    `
+    )
+    .gte('created_at', oneDayAgoISO)
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    console.error('Error fetching daily observations:', error);
+    return [];
+  }
+
+  return (data ?? []).map((row): Observation => {
+    const r = row as unknown as ObservationRow;
+
+    const { lat, lng } = parseEwkbPoint(r.location);
+
+    const projectName = r.trips?.projects?.name ?? 'Untitled Project';
+
+    const observerName = r.users
+      ? `${r.users.first_name ?? ''} ${r.users.last_name ?? ''}`.trim() || r.users.email
+      : 'Unknown Observer';
+
+    const createdRaw = r.created_at ?? '';
+    const date = createdRaw ? createdRaw.slice(0, 10) : '';
+
+    let timestamp = '';
+    if (createdRaw) {
+      const created = new Date(createdRaw);
+      timestamp = created.toLocaleTimeString('en-GB', {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    }
+
+    const categories = Array.isArray(r.categories) ? r.categories : [];
+    const media = Array.isArray(r.observation_media) ? r.observation_media : [];
+
+    const photos: string[] = media;
+    const videos: string[] = [];
+
+    return {
+      id: r.id,
+      projectName,
+      journeyStartLocation: projectName || 'Trip start',
+      location: {
+        lat,
+        lng,
+        name: 'Observation location',
+      },
+      timestamp,
+      date,
+      observation: r.observation ?? '',
+      observerName,
+      userId: r.user_id ?? '',
+      photos,
+      videos,
+      type: categories[0] ?? 'Observation',
+      keywords: categories,
+    };
+  });
+}

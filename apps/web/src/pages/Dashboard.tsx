@@ -3,6 +3,7 @@ import { MapView } from '../components/MapView';
 import { FilterOptions } from '../components/FilterPanel';
 import { ObservationDetails } from '../components/ObservationDetails';
 import { Header } from '../components/Header';
+import { DailyReportPopup } from '../components/DailyReportPopup';
 import { fetchObservations } from '../api/observations';
 import { exportToCSV } from '../utils/csvExport';
 import { Observation } from '../types/observation';
@@ -26,6 +27,7 @@ export function Dashboard() {
   });
   const [selectedObservation, setSelectedObservation] = useState<Observation | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [dailyReportOpen, setDailyReportOpen] = useState(false);
 
   // Load observations from Supabase
   useEffect(() => {
@@ -193,6 +195,7 @@ export function Dashboard() {
             : undefined
         }
         onClearUserFilter={() => setFilteredUserId(null)}
+        onDailyReportClick={() => setDailyReportOpen(true)}
       />
 
       <main className="flex-1 relative overflow-hidden">
@@ -207,6 +210,11 @@ export function Dashboard() {
         onDeleteAllUserObservations={handleDeleteAllUserObservations}
         onFilterByUser={handleFilterByUser}
         onBanUser={handleBanUser}
+      />
+
+      <DailyReportPopup
+        open={dailyReportOpen}
+        onClose={() => setDailyReportOpen(false)}
       />
     </div>
   );
