@@ -1,0 +1,14 @@
+{
+  "name": "wakeword-engine",
+  "version": "1.0.0",
+  "description": "Native wake word detection engine using Edge Impulse",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "platforms": ["android", "ios"],
+  "ios": {
+    "modules": ["WakeWordEngineModule"]
+  },
+  "android": {
+    "modules": ["WakeWordEngineModule"]
+  }
+}

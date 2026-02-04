@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { View, Text, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -12,6 +12,8 @@ import { saveAudioObservationForTrip } from '../services/VoiceRecorder';
 
 import ListeningBanner from '../components/ListeningBanner';
 import PrimaryButton from '../components/form/PrimaryButton';
+import { WakeWordLogic, WakeWordStatusBanner } from '../components/wakeword';
+import { useWakeWord } from '../wakeword';
 import styles from '../styles/JourneyScreen.styles';
 import { createObservation } from '../database/ObservationManager';
 import { getSession } from '@shared/supabase/auth';
@@ -23,9 +25,12 @@ export interface JourneyScreenProps {
 const JourneyScreen: React.FC<JourneyScreenProps> = ({ tripId }) => {
   const router = useRouter();
   const [isListening, setIsListening] = useState(false);
+  const [isWakeWordActive, setIsWakeWordActive] = useState(false);
+  const [isRecordingObservation, setIsRecordingObservation] = useState(false);
 
   const USER_ID = 'local-user'; // TODO: replace with real auth user id
   const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const { mode: wakeWordMode } = useWakeWord();
 
   // Configure audio + request mic permission once
   useEffect(() => {
@@ -47,12 +52,67 @@ const JourneyScreen: React.FC<JourneyScreenProps> = ({ tripId }) => {
     })();
   }, []);
 
+  /**
+   * Handle wake word detection - start recording an observation
+   */
+  const handleWakeWordDetection = useCallback(async () => {
+    console.log('[JourneyScreen] Wake word detected! Starting observation recording...');
+
+    if (isRecordingObservation) {
+      console.log('[JourneyScreen] Already recording an observation, ignoring wake word');
+      return;
+    }
+
+    try {
+      setIsRecordingObservation(true);
+      await audioRecorder.prepareToRecordAsync();
+      audioRecorder.record();
+
+      // Notify user
+      Alert.alert(
+        '🎤 Recording Started',
+        'Say your observation now. Tap "Stop Recording" when done.',
+        [
+          {
+            text: 'Stop Recording',
+            onPress: handleStopObservationRecording,
+          },
+        ]
+      );
+    } catch (err) {
+      console.error('[JourneyScreen] Error starting observation recording', err);
+      setIsRecordingObservation(false);
+    }
+  }, [isRecordingObservation, audioRecorder]);
+
+  /**
+   * Stop recording an observation triggered by wake word
+   */
+  const handleStopObservationRecording = useCallback(async () => {
+    if (!isRecordingObservation) return;
+
+    try {
+      await audioRecorder.stop();
+      setIsRecordingObservation(false);
+
+      const uri = audioRecorder.uri;
+      if (uri) {
+        await saveAudioObservationForTrip(tripId, USER_ID, uri);
+        console.log('[JourneyScreen] Saved wake word observation');
+      }
+    } catch (err) {
+      console.error('[JourneyScreen] Error stopping observation recording', err);
+      setIsRecordingObservation(false);
+    }
+  }, [isRecordingObservation, audioRecorder, tripId]);
+
   const handleStartListening = async () => {
     try {
       console.log('Start listening for trip:', tripId);
       await audioRecorder.prepareToRecordAsync();
       audioRecorder.record();
       setIsListening(true);
+      setIsWakeWordActive(true); // Enable wake word detection
     } catch (err) {
       console.error('[JourneyScreen] Error starting recording', err);
       Alert.alert('Recording error', 'Could not start recording audio.');
@@ -64,6 +124,7 @@ const JourneyScreen: React.FC<JourneyScreenProps> = ({ tripId }) => {
       console.log('Stop listening for trip:', tripId);
       await audioRecorder.stop();
       setIsListening(false);
+      setIsWakeWordActive(false); // Disable wake word detection
 
       const uri = audioRecorder.uri;
       if (!uri) {
@@ -110,6 +171,14 @@ const JourneyScreen: React.FC<JourneyScreenProps> = ({ tripId }) => {
 
   const handleEndJourney = async () => {
     try {
+      // Stop wake word detection
+      setIsWakeWordActive(false);
+
+      // If recording observation, stop it first
+      if (isRecordingObservation) {
+        await handleStopObservationRecording();
+      }
+
       // If still recording, stop and save the last clip
       if (isListening) {
         await handleStopListening();
@@ -143,12 +212,42 @@ const JourneyScreen: React.FC<JourneyScreenProps> = ({ tripId }) => {
 
   return (
     <SafeAreaView style={styles.root}>
+      {/* Wake Word Logic - handles detection in background */}
+      <WakeWordLogic
+        isActive={isWakeWordActive}
+        onDetection={handleWakeWordDetection}
+        onError={(msg) => console.warn('[JourneyScreen] Wake word error:', msg)}
+      />
+
+      {/* Wake Word Detection Banner */}
+      <WakeWordStatusBanner visible={isWakeWordActive} />
+
       <ListeningBanner isListening={isListening} onStopListening={handleStopListening} />
 
       <View style={styles.content}>
         <Text style={styles.title}>Journey in progress</Text>
         <Text style={styles.subtitle}>Record observations while traveling along the waterway.</Text>
 
+        {/* Wake word mode indicator */}
+        {isWakeWordActive && (
+          <Text style={styles.wakeWordIndicator}>
+            🎤 Wake word active ({wakeWordMode} mode) - Say "Hey WaDE" to record
+          </Text>
+        )}
+
+        {/* Recording observation indicator */}
+        {isRecordingObservation && (
+          <View style={styles.recordingIndicator}>
+            <Text style={styles.recordingText}>⏺️ Recording observation...</Text>
+            <PrimaryButton
+              label="Stop Recording"
+              onPress={handleStopObservationRecording}
+              style={styles.secondaryButton}
+            />
+          </View>
+        )}
+
+        {/* Start/Stop listening buttons */}
         {!isListening ? (
           <PrimaryButton
             label="Start listening"

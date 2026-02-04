@@ -6,11 +6,13 @@ import { getSession, signOut } from 'packages/shared/src/supabase/auth';
 
 interface SettingsScreenProps {
   onNavigateToProjects?: () => void;
+  onNavigateToWakeWordDebug?: () => void;
   onSignOutSuccess: () => void; // New prop for sign-out action
 }
 
 const SettingsScreen: React.FC<SettingsScreenProps> = ({
   onNavigateToProjects,
+  onNavigateToWakeWordDebug,
   onSignOutSuccess,
 }) => {
   const [userEmail, setUserEmail] = useState<string | null>(null);
@@ -56,6 +58,10 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
     onNavigateToProjects?.();
   };
 
+  const handleWakeWordDebug = () => {
+    onNavigateToWakeWordDebug?.();
+  };
+
   return (
     <SafeAreaView style={styles.root}>
       {/* User Info Box */}
@@ -85,6 +91,15 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
         <View style={styles.rowTextCol}>
           <Text style={styles.rowTitle}>My Projects</Text>
           <Text style={styles.rowSubtitle}>View and manage your research projects.</Text>
+        </View>
+        <Text style={styles.chevron}>›</Text>
+      </TouchableOpacity>
+
+      {/* Wake Word Debug entry (dev/QA) */}
+      <TouchableOpacity activeOpacity={0.85} style={styles.row} onPress={handleWakeWordDebug}>
+        <View style={styles.rowTextCol}>
+          <Text style={styles.rowTitle}>🎤 Wake Word Debug</Text>
+          <Text style={styles.rowSubtitle}>Test "Hey WaDE" detection (dev mode).</Text>
         </View>
         <Text style={styles.chevron}>›</Text>
       </TouchableOpacity>

@@ -71,3 +71,5 @@ waterways.db
 *.temp
 .temp/
 tmp/
+
+models

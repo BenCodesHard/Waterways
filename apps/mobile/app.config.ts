@@ -35,13 +35,36 @@ export default {
       },
       edgeToEdgeEnabled: true,
       predictiveBackGestureEnabled: false,
+      permissions: [
+        'android.permission.RECORD_AUDIO',
+        'android.permission.FOREGROUND_SERVICE',
+        'android.permission.FOREGROUND_SERVICE_MICROPHONE',
+      ],
     },
 
     web: {
       favicon: './assets/favicon.png',
     },
 
-    plugins: ['expo-router'],
+    plugins: [
+      'expo-router',
+      'expo-dev-client',
+      [
+        'expo-build-properties',
+        {
+          android: {
+            minSdkVersion: 24,
+          },
+        },
+      ],
+      [
+        'expo-audio',
+        {
+          microphonePermission:
+            'Allow WaDE to access your microphone for voice observations and wake word detection.',
+        },
+      ],
+    ],
 
     experiments: {
       typedRoutes: true,

@@ -31,6 +31,31 @@ const styles = StyleSheet.create({
     // PrimaryButton itself has base styling; if you want a different look,
     // you can override colors here later.
   },
+  wakeWordIndicator: {
+    ...typography.body,
+    color: '#38bdf8',
+    backgroundColor: '#0f172a',
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: 8,
+    marginBottom: spacing.md,
+    textAlign: 'center',
+    borderWidth: 1,
+    borderColor: '#1e3a5f',
+  },
+  recordingIndicator: {
+    backgroundColor: '#7f1d1d',
+    borderRadius: 8,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+  },
+  recordingText: {
+    ...typography.body,
+    color: '#fecaca',
+    textAlign: 'center',
+    marginBottom: spacing.sm,
+    fontWeight: '600',
+  },
 });
 
 export default styles;

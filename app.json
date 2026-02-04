@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "extra": {
+      "eas": {
+        "projectId": "461b1319-4f1d-45a0-8799-bdc68cd2c47b"
+      }
+    },
+    "android": {
+      "package": "com.tterry05.waterwaysapp"
+    }
+  }
+}

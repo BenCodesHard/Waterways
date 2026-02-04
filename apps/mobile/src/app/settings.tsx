@@ -1,13 +1,28 @@
 import React from 'react';
 import SettingsScreen from '../screens/SettingsScreen';
-import { useRouter } from 'expo-router'; // 1. Import useRouter
+import { useRouter } from 'expo-router';
+import { ROUTES } from '../constants/routes';
 
 export default function SettingsRoute() {
-  const router = useRouter(); // 2. Initialize router
+  const router = useRouter();
 
   const handleSignOut = () => {
-    router.replace('/'); // 3. Define the sign-out success action (navigate to login)
+    router.replace('/');
   };
 
-  return <SettingsScreen onSignOutSuccess={handleSignOut} />; // 4. Pass the required prop
+  const handleNavigateToProjects = () => {
+    router.push(ROUTES.projects);
+  };
+
+  const handleNavigateToWakeWordDebug = () => {
+    router.push(ROUTES.wakewordDebug as any);
+  };
+
+  return (
+    <SettingsScreen
+      onSignOutSuccess={handleSignOut}
+      onNavigateToProjects={handleNavigateToProjects}
+      onNavigateToWakeWordDebug={handleNavigateToWakeWordDebug}
+    />
+  );
 }
