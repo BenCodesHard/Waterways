@@ -1,17 +1,8 @@
 import { supabase } from '@shared/supabase/client';
 import { getTripById, updateTripById } from './TripManager';
 import { getObservationsByTripId, updateObservationById } from './ObservationManager';
-
 import { getMediaById, updateMediaById } from './MediaManager';
-
-// ==================================================
-// Sync Status Enum
-// ==================================================
-export enum SyncStatus {
-  PENDING = 'pending',
-  SYNCED = 'synced',
-  ERROR = 'error',
-}
+import { SyncStatus } from './SyncStatus';
 
 /**
  * @param tripId

@@ -1,11 +1,12 @@
 // apps/mobile/src/app/home.tsx
 import React, { useState } from 'react';
-import { View, Text } from 'react-native';
+import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import TopAppBar from '../components/TopAppBar';
 import BottomNav, { BottomTabKey } from '../components/BottomNav';
 import HomeScreen from '../screens/HomeScreen';
+import MapScreen from '../screens/MapScreen';
 import SettingsScreen from '../screens/SettingsScreen';
 import InstructionsScreen from '../screens/InstructionsScreen';
 import { ROUTES } from '../constants/routes';
@@ -39,18 +40,7 @@ export default function HomeRoute() {
           />
         );
       case 'map':
-        return (
-          <View
-            style={{
-              flex: 1,
-              backgroundColor: '#020617',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Text style={{ color: '#F9FAFB' }}>Map screen coming soon</Text>
-          </View>
-        );
+        return <MapScreen />;
       case 'instruction':
         return <InstructionsScreen />;
       case 'settings':

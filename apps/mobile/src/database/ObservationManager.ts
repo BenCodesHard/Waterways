@@ -15,7 +15,7 @@
 
 import { getDatabase } from './db';
 import { Observation } from '@waterways/shared/src/models/local-db-rows';
-import { SyncStatus } from './SyncManager';
+import { SyncStatus } from './SyncStatus';
 import { Coordinates, getCurrentCoordinates } from '../services/LocationService';
 
 /**
@@ -186,6 +186,24 @@ export async function getObservationsByTripId(tripId: string): Promise<Observati
   const rows = await db!.getAllAsync<Observation>(
     `SELECT * FROM observations WHERE trip_id = ? ORDER BY created_at ASC`,
     [tripId]
+  );
+  return rows ?? [];
+}
+
+/**
+ * Retrieve the latest observations with valid coordinates.
+ *
+ * @param limit - max number of rows to return (default 200)
+ * @returns Promise<Observation[]> - newest first
+ */
+export async function getLatestObservations(limit = 200): Promise<Observation[]> {
+  const db = await getDatabase();
+  const rows = await db!.getAllAsync<Observation>(
+    `SELECT * FROM observations
+     WHERE latitude IS NOT NULL AND longitude IS NOT NULL
+     ORDER BY created_at DESC
+     LIMIT ?`,
+    [limit]
   );
   return rows ?? [];
 }
