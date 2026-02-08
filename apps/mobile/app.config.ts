@@ -29,6 +29,7 @@ export default {
     },
 
     android: {
+      package: 'com.tterry05.mobile',
       adaptiveIcon: {
         foregroundImage: './assets/adaptive-icon.png',
         backgroundColor: '#ffffff',
@@ -41,7 +42,7 @@ export default {
       favicon: './assets/favicon.png',
     },
 
-    plugins: ['expo-router'],
+    plugins: ['expo-router', './modules/wake-word-engine/app.plugin.js'],
 
     experiments: {
       typedRoutes: true,

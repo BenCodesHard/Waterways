@@ -1,0 +1,13 @@
+{
+  "name": "wake-word-engine",
+  "version": "0.1.0",
+  "main": "index.ts",
+  "expo": "app.plugin.js",
+  "types": "./index.ts",
+  "exports": {
+    ".": "./index.ts",
+    "./app.plugin.js": "./app.plugin.js",
+    "./package.json": "./package.json"
+  },
+  "private": true
+}

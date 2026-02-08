@@ -8,7 +8,6 @@ import {
   Pressable,
   TextInput,
   Modal,
-  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import styles from '../styles/SettingsScreen.styles';
@@ -16,6 +15,7 @@ import { getSession, signOut } from 'packages/shared/src/supabase/auth';
 import { TOKENS } from '../styles/SettingsScreen.styles';
 import { Ionicons } from '@expo/vector-icons';
 import { Switch } from 'react-native';
+import { WakeWordListener } from '../components/WakeWordListener';
 
 interface UserProfile {
   name: string;
@@ -54,6 +54,29 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
   // Toggles (wire these to your real settings storage later)
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+
+  // Wake word testing
+  const [wakeWordEnabled, setWakeWordEnabled] = useState(false);
+  const [wakeWordDetections, setWakeWordDetections] = useState<
+    Array<{ time: string; confidence: number }>
+  >([]);
+
+  // Handle wake word detection
+  const handleWakeWordDetection = (confidence: number) => {
+    const now = new Date().toLocaleTimeString();
+    console.log(
+      `🎤🎤🎤 [SettingsScreen] WAKE WORD DETECTED! Time: ${now}, Confidence: ${confidence.toFixed(4)} (${(confidence * 100).toFixed(1)}%)`
+    );
+
+    setWakeWordDetections((prev) => {
+      const newDetection = { time: now, confidence };
+      const updated = [newDetection, ...prev].slice(0, 5);
+      console.log(
+        `📊 [SettingsScreen] Updated detections list. Total: ${updated.length}, Latest: ${JSON.stringify(newDetection)}`
+      );
+      return updated;
+    });
+  };
 
   // Fetch the user's email on mount using the existing getSession
   useEffect(() => {
@@ -180,6 +203,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
   return (
     <SafeAreaView style={styles.root} edges={['left', 'right']}>
+      <WakeWordListener enabled={wakeWordEnabled} onDetection={handleWakeWordDetection} />
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Header */}
         <View style={styles.headerCentered}>
@@ -327,6 +351,114 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
               </View>
               <Switch value={isDarkMode} onValueChange={setIsDarkMode} />
             </View>
+          </View>
+        </View>
+
+        {/* Wake Word Testing */}
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Wake Word Testing</Text>
+          <View style={styles.cardBody}>
+            <View style={styles.switchRow}>
+              <View style={styles.rowLeft}>
+                <Ionicons
+                  name={wakeWordEnabled ? 'mic' : 'mic-off'}
+                  size={20}
+                  color={wakeWordEnabled ? TOKENS.primary : TOKENS.mutedText}
+                />
+                <View>
+                  <Text style={styles.rowLabel}>
+                    {wakeWordEnabled ? '🎤 Listening for "Hey Wade"' : 'Enable wake word detection'}
+                  </Text>
+                  <Text style={[styles.navSubLabel, { marginTop: 4 }]}> 
+                    {wakeWordEnabled
+                      ? 'Say "Hey Wade" to test detection'
+                      : 'Toggle on to start listening'}
+                  </Text>
+                </View>
+              </View>
+              <Switch
+                value={wakeWordEnabled}
+                onValueChange={(value) => {
+                  console.log(
+                    `🔘 [SettingsScreen] Wake word toggle switched to: ${value ? 'ENABLED' : 'DISABLED'}`
+                  );
+                  setWakeWordEnabled(value);
+                  if (value) {
+                    console.log('🧹 [SettingsScreen] Clearing previous detections');
+                    setWakeWordDetections([]);
+                    console.log(
+                      '🎤 [SettingsScreen] Wake word detection is now ACTIVE - listening for "Hey Wade"'
+                    );
+                    Alert.alert(
+                      'Wake Word Detection Active',
+                      'Say "Hey Wade" to test the wake word detection!',
+                      [{ text: 'OK' }]
+                    );
+                  } else {
+                    console.log('🔇 [SettingsScreen] Wake word detection is now DISABLED');
+                  }
+                }}
+              />
+            </View>
+
+            {wakeWordEnabled && (
+              <>
+                <View style={[styles.separator, { marginVertical: 12 }]} />
+                <Text style={[styles.navSubLabel, { marginBottom: 8 }]}> 
+                  Recent Detections ({wakeWordDetections.length}/5)
+                </Text>
+                {wakeWordDetections.length === 0 ? (
+                  <View
+                    style={{
+                      padding: 16,
+                      backgroundColor: 'rgba(59, 130, 246, 0.05)',
+                      borderRadius: 8,
+                      borderWidth: 1,
+                      borderColor: 'rgba(59, 130, 246, 0.2)',
+                    }}
+                  >
+                    <Text style={{ color: TOKENS.mutedText, fontSize: 14, textAlign: 'center' }}>
+                      No detections yet. Say "Hey Wade" to test!
+                    </Text>
+                  </View>
+                ) : (
+                  <View style={{ gap: 8 }}>
+                    {wakeWordDetections.map((detection, index) => (
+                      <View
+                        key={`${detection.time}-${index}`}
+                        style={{
+                          flexDirection: 'row',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          padding: 12,
+                          backgroundColor: 'rgba(34, 197, 94, 0.05)',
+                          borderRadius: 8,
+                          borderWidth: 1,
+                          borderColor: 'rgba(34, 197, 94, 0.2)',
+                        }}
+                      >
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                          <Ionicons name="checkmark-circle" size={20} color="#22c55e" />
+                          <Text style={{ color: TOKENS.text, fontSize: 14 }}>{detection.time}</Text>
+                        </View>
+                        <View
+                          style={{
+                            paddingHorizontal: 8,
+                            paddingVertical: 4,
+                            backgroundColor: 'rgba(34, 197, 94, 0.15)',
+                            borderRadius: 4,
+                          }}
+                        >
+                          <Text style={{ color: '#22c55e', fontSize: 12, fontWeight: '600' }}>
+                            {(detection.confidence * 100).toFixed(1)}%
+                          </Text>
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+                )}
+              </>
+            )}
           </View>
         </View>
 

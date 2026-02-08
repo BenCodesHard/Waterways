@@ -71,3 +71,14 @@ waterways.db
 *.temp
 .temp/
 tmp/
+
+# Expo prebuild outputs (not native module source)
+/apps/mobile/android/
+
+# Android build artifacts
+**/android/.gradle/
+**/android/build/
+**/android/.cxx/
+**/android/local.properties
+
+.github
