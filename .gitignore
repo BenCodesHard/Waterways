@@ -82,3 +82,5 @@ tmp/
 **/android/local.properties
 
 .github
+
+GEMINI.md
