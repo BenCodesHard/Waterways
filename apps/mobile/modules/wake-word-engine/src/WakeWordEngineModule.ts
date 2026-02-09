@@ -1,10 +1,12 @@
 import { requireNativeModule } from 'expo-modules-core';
 import type { EventSubscription } from 'expo-modules-core';
-import type { WakeWordEvent } from './WakeWordEngine.types';
+import type { WakeWordEvent, WakeWordScores, WakeWordDebug } from './WakeWordEngine.types';
 
 /** Map of events emitted by the native module. */
 type WakeWordEventsMap = {
   onWakeWordDetected: (event: WakeWordEvent) => void;
+  onWakeWordScores: (event: WakeWordScores) => void;
+  onWakeWordDebug: (event: WakeWordDebug) => void;
 };
 
 /** Full type of the native module (functions + events). */

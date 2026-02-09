@@ -45,8 +45,7 @@ class WakeWordEngineModule : Module() {
         private const val HEY_WADE_INDEX = 2
         private const val DETECTION_THRESHOLD = 0.6f
 
-        // Model I/O sizes
-        private const val INPUT_SIZE = 637               // 49 frames × 13 MFCCs
+        // Model I/O sizes (resolved at runtime from the model tensor)
     }
 
     // ---- state ---------------------------------------------------------------
@@ -54,6 +53,8 @@ class WakeWordEngineModule : Module() {
     @Volatile private var isListening = false
     private var audioThread: Thread? = null
     private var interpreter: Interpreter? = null
+    private var inferenceCount: Long = 0
+    private var inputElementCount: Int = 0
 
     private val rollingBuffer = ShortArray(BUFFER_SIZE_SAMPLES)
     @Volatile private var writePos = 0
@@ -67,7 +68,7 @@ class WakeWordEngineModule : Module() {
 
         Name("WakeWordEngine")
 
-        Events("onWakeWordDetected")
+        Events("onWakeWordDetected", "onWakeWordScores", "onWakeWordDebug")
 
         AsyncFunction("startListening") {
             startListening()
@@ -98,20 +99,25 @@ class WakeWordEngineModule : Module() {
         val interp = interpreter!!
         val inputTensor = interp.getInputTensor(0)
         val outputTensor = interp.getOutputTensor(0)
+        inputElementCount = inputTensor.numElements()
         Log.i(TAG, "Model input  → shape=${inputTensor.shape().contentToString()}, dtype=${inputTensor.dataType()}")
         Log.i(TAG, "Model output → shape=${outputTensor.shape().contentToString()}, dtype=${outputTensor.dataType()}")
         Log.i(TAG, "Model output quantization → zeroPoint=${outputTensor.quantizationParams().zeroPoint}, scale=${outputTensor.quantizationParams().scale}")
         Log.i(TAG, "Model input  quantization → zeroPoint=${inputTensor.quantizationParams().zeroPoint}, scale=${inputTensor.quantizationParams().scale}")
+        Log.i(TAG, "Model input elements → count=$inputElementCount")
+        sendEvent("onWakeWordDebug", mapOf("message" to "startListening: interpreter ready"))
 
         isListening = true
         writePos = 0
         totalSamplesWritten = 0
+        inferenceCount = 0
 
         audioThread = thread(name = "WakeWordAudioThread", isDaemon = true) {
             captureLoop()
         }
 
         Log.i(TAG, "Wake-word listening started")
+        sendEvent("onWakeWordDebug", mapOf("message" to "startListening: audio thread started"))
     }
 
     private fun stopListening() {
@@ -144,7 +150,14 @@ class WakeWordEngineModule : Module() {
         )
 
         try {
+            if (audioRecord.state != AudioRecord.STATE_INITIALIZED) {
+                Log.e(TAG, "AudioRecord not initialized: state=${audioRecord.state}")
+                sendEvent("onWakeWordDebug", mapOf("message" to "AudioRecord not initialized: state=${audioRecord.state}"))
+                return
+            }
+
             audioRecord.startRecording()
+            sendEvent("onWakeWordDebug", mapOf("message" to "AudioRecord started"))
             val readBuf = ShortArray(STRIDE_SAMPLES)
             var samplesSinceInference = 0
 
@@ -172,6 +185,7 @@ class WakeWordEngineModule : Module() {
             }
         } catch (e: Exception) {
             Log.e(TAG, "Audio capture error", e)
+            sendEvent("onWakeWordDebug", mapOf("message" to "Audio capture error: ${e.message}"))
         } finally {
             try { audioRecord.stop() } catch (_: Exception) {}
             try { audioRecord.release() } catch (_: Exception) {}
@@ -206,12 +220,24 @@ class WakeWordEngineModule : Module() {
             val outputZP = outputQP.zeroPoint
 
             // Quantise float features → INT8 using the model's actual input params
-            val inputBuffer = ByteBuffer.allocateDirect(INPUT_SIZE)
+            val elementCount = inputElementCount
+            if (elementCount <= 0) {
+                Log.e(TAG, "Invalid input element count: $elementCount")
+                return
+            }
+
+            val inputBuffer = ByteBuffer.allocateDirect(elementCount)
                 .order(ByteOrder.nativeOrder())
-            for (v in features) {
+            val maxCopy = minOf(features.size, elementCount)
+            for (i in 0 until maxCopy) {
+                val v = features[i]
                 val q = (v / inputScale + inputZP)
                     .toInt().coerceIn(-128, 127)
                 inputBuffer.put(q.toByte())
+            }
+            // Zero-pad if the model expects more elements than we produced.
+            for (i in maxCopy until elementCount) {
+                inputBuffer.put(inputZP.toByte())
             }
             inputBuffer.rewind()
 
@@ -235,6 +261,15 @@ class WakeWordEngineModule : Module() {
                 scores[0], scores[1], scores[2]
             ))
 
+            inferenceCount += 1
+            if (inferenceCount % 4L == 0L) {
+                sendEvent("onWakeWordScores", mapOf(
+                    "noise" to scores[0].toDouble(),
+                    "unknown" to scores[1].toDouble(),
+                    "heyWade" to scores[2].toDouble()
+                ))
+            }
+
             if (scores[HEY_WADE_INDEX] > DETECTION_THRESHOLD) {
                 sendEvent("onWakeWordDetected", mapOf(
                     "confidence" to scores[HEY_WADE_INDEX].toDouble()
@@ -242,6 +277,7 @@ class WakeWordEngineModule : Module() {
             }
         } catch (e: Exception) {
             Log.e(TAG, "Inference error", e)
+            sendEvent("onWakeWordDebug", mapOf("message" to "Inference error: ${e.message}"))
         }
     }
 

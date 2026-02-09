@@ -43,7 +43,7 @@ export default {
       favicon: './assets/favicon.png',
     },
 
-    plugins: ['expo-router', './modules/wake-word-engine/app.plugin.js'],
+    plugins: ['expo-router'],
 
     experiments: {
       typedRoutes: true,

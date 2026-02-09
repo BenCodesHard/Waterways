@@ -35,6 +35,8 @@ export function useWakeWord(callback: (confidence: number) => void, enabled = tr
     }
 
     let subscription: EventSubscription | undefined;
+    let scoresSubscription: EventSubscription | undefined;
+    let debugSubscription: EventSubscription | undefined;
     let isMounted = true;
     let isListening = false;
 
@@ -79,6 +81,18 @@ export function useWakeWord(callback: (confidence: number) => void, enabled = tr
           }
         });
 
+        if (__DEV__) {
+          scoresSubscription = WakeWordEngine.addListener('onWakeWordScores', (event) => {
+            console.log(
+              `📈 [useWakeWord] Scores noise=${event.noise.toFixed(4)} unknown=${event.unknown.toFixed(4)} heyWade=${event.heyWade.toFixed(4)}`
+            );
+          });
+
+          debugSubscription = WakeWordEngine.addListener('onWakeWordDebug', (event) => {
+            console.log(`🧪 [useWakeWord] Native debug: ${event.message}`);
+          });
+        }
+
         console.log('✅ [useWakeWord] Event listener registered');
         
         // Final permission triple-check RIGHT before calling native code
@@ -119,6 +133,16 @@ export function useWakeWord(callback: (confidence: number) => void, enabled = tr
       if (subscription) {
         subscription.remove();
         console.log('✅ [useWakeWord] Event subscription removed');
+      }
+
+      if (scoresSubscription) {
+        scoresSubscription.remove();
+        console.log('✅ [useWakeWord] Scores subscription removed');
+      }
+
+      if (debugSubscription) {
+        debugSubscription.remove();
+        console.log('✅ [useWakeWord] Debug subscription removed');
       }
 
       if (isListening) {
