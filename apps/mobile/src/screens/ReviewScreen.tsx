@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-
+import { classifyObservation } from '../services/ObservationClassifier';
 import styles from '../styles/ReviewScreen.styles';
 import ObservationCard, { Observation } from '../components/ObservationCard';
 import PrimaryButton from '../components/form/PrimaryButton';
@@ -10,6 +10,7 @@ import { JourneyDraft, useDraftJourneys } from '../hooks/useDraftJourneys';
 import ProjectSelector from '../components/ProjectSelector';
 import { ROUTES } from '../constants/routes';
 import { useAuth } from '../hooks/useAuth'; // ADDED: Import the new reusable hook
+import { syncTrip } from '../database/SyncManager';
 
 export interface ReviewScreenProps {
   tripId: string;
@@ -99,7 +100,17 @@ const ReviewScreen: React.FC<ReviewScreenProps> = ({ tripId }) => {
   }
 
   // Original logic preserved exactly
-  const observations = existingJourney?.observations || DEFAULT_SAMPLE_OBSERVATIONS;
+  const rawObservations = existingJourney?.observations || DEFAULT_SAMPLE_OBSERVATIONS;
+
+  const observations = rawObservations.map((obs) => {
+    const result = classifyObservation(obs.description || '');
+
+    return {
+      ...obs,
+      category: result.category === 'Unclassified' ? null : result.category,
+      keyword: result.keyword,
+    };
+  });
 
   const handleSaveDraft = () => {
     saveDraft({
@@ -113,7 +124,7 @@ const ReviewScreen: React.FC<ReviewScreenProps> = ({ tripId }) => {
     router.replace(ROUTES.home);
   };
 
-  const handleSubmitJourney = () => {
+  const handleSubmitJourney = async () => {
     saveDraft({
       id: effectiveTripId,
       createdAt: baseCreatedAt,
@@ -123,6 +134,7 @@ const ReviewScreen: React.FC<ReviewScreenProps> = ({ tripId }) => {
     });
 
     // later this will also upload to the backend
+    await syncTrip(tripId);
     router.replace(ROUTES.home);
   };
 

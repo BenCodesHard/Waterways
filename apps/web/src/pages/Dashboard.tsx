@@ -4,7 +4,7 @@ import { FilterOptions } from '../components/FilterPanel';
 import { ObservationDetails } from '../components/ObservationDetails';
 import { Header } from '../components/Header';
 import { DailyReportPopup } from '../components/DailyReportPopup';
-import { fetchObservations } from '../api/observations';
+import { fetchObservations, deleteObservation, deleteAllUserObservations } from '../api/observations';
 import { exportToCSV } from '../utils/csvExport';
 import { Observation } from '../types/observation';
 import { toast } from 'sonner';
@@ -73,12 +73,36 @@ export function Dashboard() {
   };
 
   // Admin action handlers
-  const handleDeleteObservation = (observationId: string) => {
-    setObservations((prev) => prev.filter((obs) => obs.id !== observationId));
+  const handleDeleteObservation = async (observationId: string) => {
+    try {
+      const res = await deleteObservation(observationId);
+      if (res.success) {
+        setObservations((prev) => prev.filter((obs) => obs.id !== observationId));
+        toast.success('Observation deleted successfully');
+      } else {
+        console.error('Supabase delete failed:', res.error, res.data);
+        toast.error(res.error ?? 'Failed to delete observation');
+      }
+    } catch (err) {
+      console.error('Error deleting observation:', err);
+      toast.error('Error deleting observation');
+    }
   };
 
-  const handleDeleteAllUserObservations = (userId: string) => {
-    setObservations((prev) => prev.filter((obs) => obs.userId !== userId));
+  const handleDeleteAllUserObservations = async (userId: string) => {
+    try {
+      const res = await deleteAllUserObservations(userId);
+      if (res.success) {
+        setObservations((prev) => prev.filter((obs) => obs.userId !== userId));
+        toast.success('All user observations deleted successfully');
+      } else {
+        console.error('Supabase delete all failed:', res.error, res.data);
+        toast.error(res.error ?? 'Failed to delete user observations');
+      }
+    } catch (err) {
+      console.error('Error deleting user observations:', err);
+      toast.error('Error deleting user observations');
+    }
   };
 
   const handleFilterByUser = (userId: string) => {

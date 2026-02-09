@@ -42,7 +42,6 @@ export function ObservationDetails({
   const handleDeletePost = () => {
     if (window.confirm('Are you sure you want to delete this observation?')) {
       onDeleteObservation?.(observation.id);
-      toast.success('Observation deleted successfully');
       onClose();
     }
   };
@@ -60,7 +59,6 @@ export function ObservationDetails({
       )
     ) {
       onDeleteAllUserObservations?.(observation.userId);
-      toast.success(`All observations by ${observation.observerName} have been deleted`);
       onClose();
     }
   };
