@@ -19,6 +19,7 @@ interface FilterPanelProps {
   filters: FilterOptions;
   onFilterChange: (filters: FilterOptions) => void;
   observationTypes: string[];
+  myProjects: Project[];
 }
 
 const months = [
@@ -38,7 +39,7 @@ const months = [
 
 const years = ['2024', '2025'];
 
-export function FilterPanel({ filters, onFilterChange, observationTypes }: FilterPanelProps) {
+export function FilterPanel({ filters, onFilterChange, observationTypes,  myProjects }: FilterPanelProps) {
   // panel open state not required currently
 
   const handleFilterChange = (key: keyof FilterOptions, value: string) => {
@@ -151,6 +152,29 @@ export function FilterPanel({ filters, onFilterChange, observationTypes }: Filte
             </p>
           )}
         </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="myProjects">My Projects</Label>
+          <Select
+            value={filters.myProjects || 'all'}
+            onValueChange={(value: string) =>
+              handleFilterChange('myProjects', value === 'all' ? '' : value)
+            }
+          >
+            <SelectTrigger id="myProjects">
+              <SelectValue placeholder="All projects" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All projects</SelectItem>
+              {myProjects.map((project) => (
+                <SelectItem key={project.id} value={project.id}>
+                  {project.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
 
         <div className="space-y-2">
           <Label htmlFor="keywords">Keywords</Label>
