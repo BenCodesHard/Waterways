@@ -61,19 +61,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Try to read the user's role from `public.users` with a short timeout.
     // If the lookup fails or times out, fall back to the legacy email check.
     let role: string | null = null;
+    let status: string | null = null;
     try {
-      const rolePromise = supabase.from('users').select('role').eq('id', supabaseUser.id).single();
-      const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('role fetch timeout')), 3000));
+      // Fetch all users and find the current user (workaround for .eq() issue)
+      const rolePromise = supabase.from('users').select('role, status, id');
+      const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('role/status fetch timeout')), 3000));
       const res: any = await Promise.race([rolePromise, timeout]);
-      if (res && res.data && typeof res.data.role === 'string') {
-        role = res.data.role;
+      if (res && res.data && res.data.length > 0) {
+        const currentUser = res.data.find((u: any) => u.id === supabaseUser.id);
+        if (currentUser) {
+          if (typeof currentUser.role === 'string') role = currentUser.role;
+          if (typeof currentUser.status === 'string') status = currentUser.status;
+        }
       }
     } catch (err: any) {
       // Don't block sign-in on role lookup failures; fall back to email check below.
-      console.warn('Could not read user role (falling back to email):', err?.message ?? err);
+      console.warn('Could not read user role/status (falling back to email):', err?.message ?? err);
     }
 
-    const isAdmin = role === 'admin'
+    // If the user is banned in the DB, immediately sign them out and don't set the user.
+    if (status === 'banned') {
+      console.log('User is banned, signing out...');
+      try {
+        await supabase.auth.signOut();
+      } catch (e) {
+        console.warn('Error signing out banned user:', e);
+      }
+      setUser(null);
+      throw new Error('Account banned');
+    }
+
+    const isAdmin = role === 'admin';
 
     setUser({
       id: supabaseUser.id,

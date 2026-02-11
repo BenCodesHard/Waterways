@@ -5,6 +5,7 @@ import { ObservationDetails } from '../components/ObservationDetails';
 import { Header } from '../components/Header';
 import { DailyReportPopup } from '../components/DailyReportPopup';
 import { fetchObservations, deleteObservation, deleteAllUserObservations } from '../api/observations';
+import { banUser } from '../api/users';
 import { exportToCSV } from '../utils/csvExport';
 import { Observation } from '../types/observation';
 import { toast } from 'sonner';
@@ -109,8 +110,22 @@ export function Dashboard() {
     setFilteredUserId(userId);
   };
 
-  const handleBanUser = (userId: string) => {
-    setBannedUsers((prev) => new Set([...prev, userId]));
+  const handleBanUser = async (userId: string) => {
+    try {
+      const res = await banUser(userId);
+      if (res.success) {
+        setBannedUsers((prev) => new Set([...prev, userId]));
+        // Optionally remove their observations from view immediately
+        setObservations((prev) => prev.filter((obs) => obs.userId !== userId));
+        toast.success('User has been banned');
+      } else {
+        console.error('Failed to ban user:', res.error, res.data);
+        toast.error(res.error ?? 'Failed to ban user');
+      }
+    } catch (err) {
+      console.error('Error banning user:', err);
+      toast.error('Error banning user');
+    }
   };
 
   // Get unique observation types
