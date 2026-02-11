@@ -53,6 +53,8 @@ const months = [
 
 const years = ['2024', '2025'];
 
+console.log('useAuth user:', User);
+
 export function Header({
   filters,
   onFilterChange,
@@ -71,6 +73,15 @@ export function Header({
 
   const handleFilterChange = (key: keyof FilterOptions, value: string | boolean) => {
     onFilterChange({ ...filters, [key]: value } as FilterOptions);
+  };
+
+  const handleSignOut = async () => {
+    try {
+      await signOut();
+      toast.success('Successfully signed out');
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to sign out');
+    }
   };
 
   const handleTypeToggle = (type: string) => {
@@ -135,13 +146,13 @@ export function Header({
                       </div>
                     </DropdownMenuLabel>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={signOut}>
+                    <DropdownMenuItem onClick={handleSignOut}>
                       <LogOut className="size-4 mr-2" />
                       Logout
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
-                <Button variant="outline" size="sm" onClick={signOut}>
+                <Button variant="outline" size="sm" onClick={handleSignOut}>
                   <LogOut className="size-4 mr-2" />
                   Logout
                 </Button>

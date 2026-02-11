@@ -262,3 +262,33 @@ export async function fetchDailyObservations(): Promise<Observation[]> {
     };
   });
 }
+
+/**
+ * Delete a single observation from Supabase by ID.
+ */
+export type DeleteResult = { success: boolean; error?: string; data?: unknown };
+
+export async function deleteObservation(observationId: string): Promise<DeleteResult> {
+  const { error, data } = await supabase.from('observations').delete().select('*').eq('id', observationId);
+
+  if (error) {
+    console.error('Error deleting observation:', error);
+    return { success: false, error: error.message, data };
+  }
+
+  return { success: true, data };
+}
+
+/**
+ * Delete all observations by a specific user from Supabase.
+ */
+export async function deleteAllUserObservations(userId: string): Promise<DeleteResult> {
+  const { error, data } = await supabase.from('observations').delete().select('*').eq('user_id', userId);
+
+  if (error) {
+    console.error('Error deleting user observations:', error);
+    return { success: false, error: error.message, data };
+  }
+
+  return { success: true, data };
+}

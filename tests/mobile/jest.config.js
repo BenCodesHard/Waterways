@@ -4,9 +4,21 @@ module.exports = {
   setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
   testMatch: ['<rootDir>/**/*.test.ts', '<rootDir>/**/*.test.tsx'],
   rootDir: '.',
+
   moduleNameMapper: {
+    // shared alias, used by TranscriptionService, SyncManager, etc.
+    '^@shared/(.*)$': '<rootDir>/../../packages/shared/src/$1',
+
+    // mobile alias (in case you use @waterways/mobile/src/… in tests)
+    '^@waterways/mobile/src/(.*)$': '<rootDir>/../../apps/mobile/src/$1',
+
+    // older imports that may still exist
     '^@waterways/shared/src/(.*)$': '<rootDir>/../../packages/shared/src/$1',
+
+    // generic apps alias
+    '^apps/(.*)$': '<rootDir>/../../apps/$1',
   },
+
   transform: {
     '^.+\\.(js|ts|tsx)$': [
       'babel-jest',
