@@ -14,6 +14,7 @@ import { LoginPage } from './LoginPage';
 
 export function Dashboard() {
   const { user } = useAuth();
++  console.log('Dashboard auth user:', user);
   const [showLogin, setShowLogin] = useState(false);
   const [observations, setObservations] = useState<Observation[]>([]);
   const [, setLoading] = useState(true);
@@ -24,7 +25,7 @@ export function Dashboard() {
     month: '',
     types: [],
     keywords: '',
-    myProjects: false,
+    myProjects: 'all',
   });
   const [selectedObservation, setSelectedObservation] = useState<Observation | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -133,6 +134,8 @@ export function Dashboard() {
     return Array.from(new Set(observations.map((obs) => obs.type))).sort();
   }, [observations]);
 
+  // projects are provided via AuthContext on `user.projects`
+
   // Filter observations based on current filters
   const filteredObservations = useMemo(() => {
     return observations.filter((obs) => {
@@ -146,11 +149,16 @@ export function Dashboard() {
         return false;
       }
 
-      // My Projects filter (only show observations by logged-in user)
-      if (filters.myProjects && user) {
+      // Project / My Projects filter
+      if (filters.myProjects === 'my' && user) {
         const observerNameLower = obs.observerName.toLowerCase();
         const userNameLower = user.name.toLowerCase();
         if (!observerNameLower.includes(userNameLower)) {
+          return false;
+        }
+      } else if (filters.myProjects && filters.myProjects !== 'all' && filters.myProjects !== 'my') {
+        // filter by specific project name
+        if (obs.projectName !== filters.myProjects) {
           return false;
         }
       }
@@ -217,6 +225,7 @@ export function Dashboard() {
     );
   }
 
+  if (user) console.log('Dashboard passing projects:', user.projects);
   return (
     <div className="flex flex-col h-screen bg-gray-50">
       <Header
@@ -235,6 +244,7 @@ export function Dashboard() {
         }
         onClearUserFilter={() => setFilteredUserId(null)}
         onDailyReportClick={() => setDailyReportOpen(true)}
+        projects={user?.projects || []}
       />
 
       <main className="flex-1 relative overflow-hidden">
