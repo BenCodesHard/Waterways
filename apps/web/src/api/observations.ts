@@ -1,5 +1,5 @@
 // apps/web/src/api/observations.ts
-import { supabase } from '../services/supabase';
+import { supabase } from '../supabase/client';
 import type { Observation } from '../types/observation';
 
 // EWKB geography(POINT) comes back from Supabase as a hex string like:

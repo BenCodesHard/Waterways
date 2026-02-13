@@ -1,7 +1,6 @@
 import { createContext, useContext, useState, useEffect, useMemo, ReactNode } from 'react';
 import { supabase } from '../services/supabase';
 import type { User as SupabaseUser } from '@supabase/supabase-js';
-import { getUserProjects } from '../api/projects';
 
 interface User {
   id: string;
@@ -9,7 +8,6 @@ interface User {
   email: string;
   isAdmin: boolean;
   role?: string | null;
-  projects?: string[];
 }
 
 interface AuthContextType {
@@ -60,7 +58,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const updateUserFromSupabase = async (supabaseUser: SupabaseUser) => {
-    console.log('updateUserFromSupabase called with', supabaseUser);
     // Try to read the user's role from `public.users` with a short timeout.
     // If the lookup fails or times out, fall back to the legacy email check.
     let role: string | null = null;
@@ -81,7 +78,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Don't block sign-in on role lookup failures; fall back to email check below.
       console.warn('Could not read user role/status (falling back to email):', err?.message ?? err);
     }
-    console.log('role lookup finished, role/status =', role, status);
 
     // If the user is banned in the DB, immediately sign them out and don't set the user.
     if (status === 'banned') {
@@ -97,24 +93,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const isAdmin = role === 'admin';
 
-    // Load projects for this user (non-blocking failures are tolerated)
-    let projects: string[] = [];
-    try {
-      const res = await getUserProjects(supabaseUser.id);
-      projects = (res.data || []).map((p) => p.name);
-      console.log('AuthContext: loaded projects for user', supabaseUser.id, projects);
-    } catch (err) {
-      console.warn('Failed to load user projects in AuthContext:', err);
-      projects = [];
-    }
-
     setUser({
       id: supabaseUser.id,
       name: supabaseUser.user_metadata?.name || supabaseUser.email?.split('@')[0] || 'User',
       email: supabaseUser.email || '',
       isAdmin,
       role,
-      projects,
     });
   };
 

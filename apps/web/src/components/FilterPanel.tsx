@@ -12,22 +12,14 @@ export interface FilterOptions {
   month: string;
   types: string[];
   keywords: string;
-  myProjects: string; // 'all' | 'my' | projectName
-}
-
-interface Project {
-  id: string;
-  name: string;
-  active?: boolean;
+  myProjects: boolean;
 }
 
 interface FilterPanelProps {
   filters: FilterOptions;
   onFilterChange: (filters: FilterOptions) => void;
   observationTypes: string[];
-  projects: Project[];
 }
-
 
 const months = [
   'January',
@@ -44,10 +36,10 @@ const months = [
   'December',
 ];
 
+const years = ['2024', '2025'];
 
-export function FilterPanel({ filters, onFilterChange, observationTypes, projects }: FilterPanelProps) {
+export function FilterPanel({ filters, onFilterChange, observationTypes }: FilterPanelProps) {
   // panel open state not required currently
-  console.log('projects data:', projects);
 
   const handleFilterChange = (key: keyof FilterOptions, value: string) => {
     onFilterChange({ ...filters, [key]: value });
@@ -66,7 +58,7 @@ export function FilterPanel({ filters, onFilterChange, observationTypes, project
       month: '',
       types: [],
       keywords: '',
-      myProjects: 'all',
+      myProjects: false,
     });
   };
 
@@ -75,7 +67,7 @@ export function FilterPanel({ filters, onFilterChange, observationTypes, project
     filters.month ||
     filters.types.length > 0 ||
     filters.keywords ||
-    filters.myProjects !== 'all';
+    filters.myProjects;
 
   return (
     <Card className="p-4 space-y-4">
@@ -92,35 +84,28 @@ export function FilterPanel({ filters, onFilterChange, observationTypes, project
         )}
       </div>
 
-      {/* Projects */}
+      <div className="space-y-4">
         <div className="space-y-2">
-          <Label htmlFor="projectFilter">Projects</Label>
-
-          <Select value={filters.myProjects || 'all'} onValueChange={(value) => handleFilterChange('myProjects', value)}>
-            <SelectTrigger id="projectFilter">
-              <SelectValue placeholder="All projects" />
+          <Label htmlFor="year">Year</Label>
+          <Select
+            value={filters.year || 'all'}
+            onValueChange={(value: string) =>
+              handleFilterChange('year', value === 'all' ? '' : value)
+            }
+          >
+            <SelectTrigger id="year">
+              <SelectValue placeholder="All years" />
             </SelectTrigger>
-
             <SelectContent>
-              <SelectItem value="all">
-                All projects
-              </SelectItem>
-
-              {projects.length === 0 ? (
-                <SelectItem value="none" disabled>
-                  No projects yet
+              <SelectItem value="all">All years</SelectItem>
+              {years.map((year) => (
+                <SelectItem key={year} value={year}>
+                  {year}
                 </SelectItem>
-              ) : (
-                projects.map((project) => (
-                  <SelectItem key={project.id} value={project.name}>
-                    {project.name}
-                  </SelectItem>
-                ))
-              )}
+              ))}
             </SelectContent>
           </Select>
         </div>
-
 
         <div className="space-y-2">
           <Label htmlFor="month">Month</Label>
@@ -176,6 +161,7 @@ export function FilterPanel({ filters, onFilterChange, observationTypes, project
             onChange={(e) => handleFilterChange('keywords', e.target.value)}
           />
         </div>
+      </div>
     </Card>
   );
 }

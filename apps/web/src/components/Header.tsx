@@ -32,7 +32,6 @@ interface HeaderProps {
   filteredUserName?: string;
   onClearUserFilter?: () => void;
   onDailyReportClick?: () => void;
-  projects?: string[];
 }
 
 type AuthDialog = 'signin' | 'signup' | null;
@@ -68,12 +67,8 @@ export function Header({
   filteredUserName,
   onClearUserFilter,
   onDailyReportClick,
-  projects,
 }: HeaderProps) {
   const { user, signOut } = useAuth();
-  if (user && (!projects || projects.length === 0)) {
-    console.log('Header: user has no projects in context', user.id, user.name, projects);
-  }
   const [authDialog, setAuthDialog] = useState<AuthDialog>(null);
 
   const handleFilterChange = (key: keyof FilterOptions, value: string | boolean) => {
@@ -262,19 +257,22 @@ export function Header({
                 className="w-[200px] bg-background"
               />
 
-              <Select value={filters.myProjects || 'all'} onValueChange={(value: string) => handleFilterChange('myProjects', value)}>
-                <SelectTrigger className="w-[160px] bg-background">
-                  <SelectValue placeholder="All Projects" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Projects</SelectItem>
-                  {projects && projects.length > 0 ? (
-                    projects.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)
-                  ) : (
-                    <SelectItem value="none" disabled>No projects yet</SelectItem>
-                  )}
-                </SelectContent>
-              </Select>
+              {user && (
+                <Select
+                  value={filters.myProjects ? 'my' : 'all'}
+                  onValueChange={(value: string) =>
+                    handleFilterChange('myProjects', value === 'my')
+                  }
+                >
+                  <SelectTrigger className="w-[160px] bg-background">
+                    <SelectValue placeholder="All Projects" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Projects</SelectItem>
+                    <SelectItem value="my">My Projects</SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
             </div>
 
             <div className="flex items-center gap-2">
