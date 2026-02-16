@@ -57,9 +57,9 @@ export function LoginPage({ onSuccess, onNavigateToHome }: LoginPageProps) {
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
         redirectTo: `${globalThis.location.origin}/reset-password`,
       });
-      
+
       if (error) throw error;
-      
+
       toast.success('Password reset link sent to your email!');
       setIsForgotPassword(false);
       setEmail('');

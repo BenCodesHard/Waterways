@@ -22,9 +22,15 @@ export async function banUser(userId: string): Promise<UpdateResult> {
 /**
  * Fetch a user's role and status by id.
  */
-export async function fetchUserRoleAndStatus(userId: string): Promise<{ role?: string | null; status?: string | null } | null> {
+export async function fetchUserRoleAndStatus(
+  userId: string
+): Promise<{ role?: string | null; status?: string | null } | null> {
   try {
-    const { data, error } = await supabase.from('users').select('role, status').eq('id', userId).single();
+    const { data, error } = await supabase
+      .from('users')
+      .select('role, status')
+      .eq('id', userId)
+      .single();
     if (error) {
       console.warn('fetchUserRoleAndStatus error:', error.message || error);
       return null;

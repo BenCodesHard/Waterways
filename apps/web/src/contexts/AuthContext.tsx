@@ -28,7 +28,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Check for existing session on mount
     const checkSession = async () => {
       try {
-        const { data: { session } } = await supabase.auth.getSession();
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
         if (session?.user) {
           await updateUserFromSupabase(session.user);
         }
@@ -42,15 +44,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     checkSession();
 
     // Listen for auth state changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (_event, session) => {
-        if (session?.user) {
-          await updateUserFromSupabase(session.user);
-        } else {
-          setUser(null);
-        }
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      if (session?.user) {
+        await updateUserFromSupabase(session.user);
+      } else {
+        setUser(null);
       }
-    );
+    });
 
     return () => {
       subscription.unsubscribe();
@@ -63,9 +65,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let role: string | null = null;
     let status: string | null = null;
     try {
-      // Fetch all users and find the current user (workaround for .eq() issue)
       const rolePromise = supabase.from('users').select('role, status, id');
-      const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('role/status fetch timeout')), 3000));
+      const timeout = new Promise((_, reject) =>
+        setTimeout(() => reject(new Error('role/status fetch timeout')), 3000)
+      );
       const res: any = await Promise.race([rolePromise, timeout]);
       if (res && res.data && res.data.length > 0) {
         const currentUser = res.data.find((u: any) => u.id === supabaseUser.id);
@@ -145,16 +148,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   };
 
-  const value = useMemo(
-    () => ({ user, signIn, signUp, signOut, loading }),
-    [user, loading]
-  );
+  const value = useMemo(() => ({ user, signIn, signUp, signOut, loading }), [user, loading]);
 
-  return (
-    <AuthContext.Provider value={value}>
-      {children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

@@ -4,7 +4,11 @@ import { FilterOptions } from '../components/FilterPanel';
 import { ObservationDetails } from '../components/ObservationDetails';
 import { Header } from '../components/Header';
 import { DailyReportPopup } from '../components/DailyReportPopup';
-import { fetchObservations, deleteObservation, deleteAllUserObservations } from '../api/observations';
+import {
+  fetchObservations,
+  deleteObservation,
+  deleteAllUserObservations,
+} from '../api/observations';
 import { banUser } from '../api/users';
 import { exportToCSV } from '../utils/csvExport';
 import { Observation } from '../types/observation';
@@ -117,7 +121,7 @@ export function Dashboard() {
         setBannedUsers((prev) => new Set([...prev, userId]));
         // Optionally remove their observations from view immediately
         setObservations((prev) => prev.filter((obs) => obs.userId !== userId));
-        toast.success('User has been banned');
+        //toast.success('User has been banned');
       } else {
         console.error('Failed to ban user:', res.error, res.data);
         toast.error(res.error ?? 'Failed to ban user');
@@ -251,10 +255,7 @@ export function Dashboard() {
         onBanUser={handleBanUser}
       />
 
-      <DailyReportPopup
-        open={dailyReportOpen}
-        onClose={() => setDailyReportOpen(false)}
-      />
+      <DailyReportPopup open={dailyReportOpen} onClose={() => setDailyReportOpen(false)} />
     </div>
   );
 }

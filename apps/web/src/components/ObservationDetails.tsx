@@ -34,6 +34,7 @@ export function ObservationDetails({
   const handleBanUser = () => {
     if (window.confirm(`Are you sure you want to ban ${observation.observerName}?`)) {
       onBanUser?.(observation.userId);
+      // Only show the specific user banned toast
       toast.success(`User ${observation.observerName} has been banned`);
       onClose();
     }
@@ -104,7 +105,7 @@ export function ObservationDetails({
                 size="sm"
                 variant="outline"
                 onClick={handleDeletePost}
-                className="w-full justify-start text-orange-600 hover:text-orange-700 hover:bg-orange-50"
+                className="w-full justify-start text-red-600 hover:text-red-700 hover:bg-red-50"
               >
                 <Trash2 className="size-4 mr-2" />
                 Delete Post

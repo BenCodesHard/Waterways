@@ -1,11 +1,5 @@
 import { useState, useEffect } from 'react';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from './ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from './ui/dialog';
 import { Badge } from './ui/badge';
 import { fetchDailyObservations } from '../api/observations';
 import { Observation } from '../types/observation';
@@ -62,9 +56,7 @@ export function DailyReportPopup({ open, onClose }: DailyReportPopupProps) {
             <Clock className="size-5 text-blue-600" />
             Daily Report
           </DialogTitle>
-          <DialogDescription>
-            Observations added in the last 24 hours
-          </DialogDescription>
+          <DialogDescription>Observations added in the last 24 hours</DialogDescription>
         </DialogHeader>
 
         <div className="flex-1 overflow-y-auto py-4">
@@ -162,7 +154,8 @@ export function DailyReportPopup({ open, onClose }: DailyReportPopupProps) {
         {/* Footer summary */}
         {!loading && !error && observations.length > 0 && (
           <div className="pt-4 border-t text-center text-sm text-muted-foreground">
-            Showing all observations from {new Date(Date.now() - 24 * 60 * 60 * 1000).toLocaleDateString()} to{' '}
+            Showing all observations from{' '}
+            {new Date(Date.now() - 24 * 60 * 60 * 1000).toLocaleDateString()} to{' '}
             {new Date().toLocaleDateString()}
           </div>
         )}

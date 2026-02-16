@@ -269,7 +269,11 @@ export async function fetchDailyObservations(): Promise<Observation[]> {
 export type DeleteResult = { success: boolean; error?: string; data?: unknown };
 
 export async function deleteObservation(observationId: string): Promise<DeleteResult> {
-  const { error, data } = await supabase.from('observations').delete().select('*').eq('id', observationId);
+  const { error, data } = await supabase
+    .from('observations')
+    .delete()
+    .select('*')
+    .eq('id', observationId);
 
   if (error) {
     console.error('Error deleting observation:', error);
@@ -283,7 +287,11 @@ export async function deleteObservation(observationId: string): Promise<DeleteRe
  * Delete all observations by a specific user from Supabase.
  */
 export async function deleteAllUserObservations(userId: string): Promise<DeleteResult> {
-  const { error, data } = await supabase.from('observations').delete().select('*').eq('user_id', userId);
+  const { error, data } = await supabase
+    .from('observations')
+    .delete()
+    .select('*')
+    .eq('user_id', userId);
 
   if (error) {
     console.error('Error deleting user observations:', error);
