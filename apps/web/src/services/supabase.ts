@@ -1,9 +1,31 @@
 import { createClient } from '@supabase/supabase-js';
-import type { Database } from '@waterways/shared';
+import type { Database } from '@waterways/shared/src/models/database-types';
 
-// Get environment variables from Vite
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
+
+
+
+function getSupabaseEnv() {
+  // Only reference import.meta.env in environments that support it
+  try {
+    // @ts-ignore
+    if (typeof import.meta !== 'undefined' && import.meta.env) {
+      // @ts-ignore
+      return {
+        supabaseUrl: import.meta.env.VITE_SUPABASE_URL || '',
+        supabaseAnonKey: import.meta.env.VITE_SUPABASE_ANON_KEY || '',
+      };
+    }
+  } catch {
+    // ignore
+  }
+  // Fallback for Jest/Node
+  return {
+    supabaseUrl: process.env.VITE_SUPABASE_URL || '',
+    supabaseAnonKey: process.env.VITE_SUPABASE_ANON_KEY || '',
+  };
+}
+
+const { supabaseUrl, supabaseAnonKey } = getSupabaseEnv();
 
 if (!supabaseUrl || !supabaseAnonKey) {
   console.error(
