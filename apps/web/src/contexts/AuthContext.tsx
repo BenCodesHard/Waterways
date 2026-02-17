@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useEffect, useMemo, ReactNode } fr
 import { supabase } from '../services/supabase';
 import type { User as SupabaseUser } from '@supabase/supabase-js';
 import { getUserProjects } from '../api/projects';
+import { setTimeout } from 'timers';
 
 interface User {
   id: string;
@@ -38,6 +39,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       } catch (error) {
         console.error('Error checking session:', error);
+        // Clear stale session if update fails
+        await supabase.auth.signOut();
+        setUser(null);
       } finally {
         setLoading(false);
       }
@@ -50,7 +54,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (_event, session) => {
       if (session?.user) {
-        await updateUserFromSupabase(session.user);
+        try {
+          await updateUserFromSupabase(session.user);
+        } catch (error) {
+          console.error('Error updating user from auth state change:', error);
+          // Clear stale session if update fails
+          await supabase.auth.signOut();
+          setUser(null);
+        }
       } else {
         setUser(null);
       }
@@ -64,25 +75,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const updateUserFromSupabase = async (supabaseUser: SupabaseUser) => {
     console.log('updateUserFromSupabase called with', supabaseUser);
     // Try to read the user's role from `public.users` with a short timeout.
-    // If the lookup fails or times out, fall back to the legacy email check.
+    // If the lookup fails or times out, fall back to defaults.
     let role: string | null = null;
     let status: string | null = null;
     try {
-      const rolePromise = supabase.from('users').select('role, status, id');
+      const rolePromise = supabase.from('users').select('role, status').eq('id', supabaseUser.id);
       const timeout = new Promise((_, reject) =>
         setTimeout(() => reject(new Error('role/status fetch timeout')), 3000)
       );
       const res: any = await Promise.race([rolePromise, timeout]);
-      if (res && res.data && res.data.length > 0) {
-        const currentUser = res.data.find((u: any) => u.id === supabaseUser.id);
-        if (currentUser) {
-          if (typeof currentUser.role === 'string') role = currentUser.role;
-          if (typeof currentUser.status === 'string') status = currentUser.status;
-        }
+      const currentUser = res?.data?.[0];
+      if (currentUser) {
+        if (typeof currentUser.role === 'string') role = currentUser.role;
+        if (typeof currentUser.status === 'string') status = currentUser.status;
       }
     } catch (err: any) {
-      // Don't block sign-in on role lookup failures; fall back to email check below.
-      console.warn('Could not read user role/status (falling back to email):', err?.message ?? err);
+      // Don't block sign-in on role lookup failures.
+      console.warn('Could not read user role/status:', err?.message ?? err);
     }
     console.log('role lookup finished, role/status =', role, status);
 
@@ -99,26 +108,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     const isAdmin = role === 'admin';
-
-    // Load projects for this user (non-blocking failures are tolerated)
-    let projects: string[] = [];
-    try {
-      const res = await getUserProjects(supabaseUser.id);
-      projects = (res.data || []).map((p) => p.name);
-      console.log('AuthContext: loaded projects for user', supabaseUser.id, projects);
-    } catch (err) {
-      console.warn('Failed to load user projects in AuthContext:', err);
-      projects = [];
-    }
+    const userId = supabaseUser.id;
 
     setUser({
-      id: supabaseUser.id,
+      id: userId,
       name: supabaseUser.user_metadata?.name || supabaseUser.email?.split('@')[0] || 'User',
       email: supabaseUser.email || '',
       isAdmin,
       role,
-      projects,
+      projects: [],
     });
+
+    const loadProjects = async () => {
+      try {
+        const projectsPromise = getUserProjects(userId);
+        const timeout = new Promise((_, reject) =>
+          setTimeout(() => reject(new Error('projects fetch timeout')), 3000)
+        );
+        const res: any = await Promise.race([projectsPromise, timeout]);
+        const projects = (res?.data || []).map((p: { name: string }) => p.name);
+        setUser((prev) => (prev && prev.id === userId ? { ...prev, projects } : prev));
+      } catch (err) {
+        console.warn('Failed to load user projects in AuthContext:', err);
+      }
+    };
+
+    void loadProjects();
   };
 
   const signIn = async (email: string, password: string) => {

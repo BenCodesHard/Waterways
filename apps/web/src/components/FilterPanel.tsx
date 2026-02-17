@@ -28,7 +28,6 @@ interface FilterPanelProps {
   projects: Project[];
 }
 
-
 const months = [
   'January',
   'February',
@@ -44,8 +43,12 @@ const months = [
   'December',
 ];
 
-
-export function FilterPanel({ filters, onFilterChange, observationTypes, projects }: FilterPanelProps) {
+export function FilterPanel({
+  filters,
+  onFilterChange,
+  observationTypes,
+  projects,
+}: FilterPanelProps) {
   // panel open state not required currently
   console.log('projects data:', projects);
 
@@ -93,89 +96,89 @@ export function FilterPanel({ filters, onFilterChange, observationTypes, project
       </div>
 
       {/* Projects */}
-        <div className="space-y-2">
-          <Label htmlFor="projectFilter">Projects</Label>
+      <div className="space-y-2">
+        <Label htmlFor="projectFilter">Projects</Label>
 
-          <Select value={filters.myProjects || 'all'} onValueChange={(value) => handleFilterChange('myProjects', value)}>
-            <SelectTrigger id="projectFilter">
-              <SelectValue placeholder="All projects" />
-            </SelectTrigger>
+        <Select
+          value={filters.myProjects || 'all'}
+          onValueChange={(value) => handleFilterChange('myProjects', value)}
+        >
+          <SelectTrigger id="projectFilter">
+            <SelectValue placeholder="All projects" />
+          </SelectTrigger>
 
-            <SelectContent>
-              <SelectItem value="all">
-                All projects
+          <SelectContent>
+            <SelectItem value="all">All projects</SelectItem>
+
+            {projects.length === 0 ? (
+              <SelectItem value="none" disabled>
+                No projects yet
               </SelectItem>
-
-              {projects.length === 0 ? (
-                <SelectItem value="none" disabled>
-                  No projects yet
+            ) : (
+              projects.map((project) => (
+                <SelectItem key={project.id} value={project.name}>
+                  {project.name}
                 </SelectItem>
-              ) : (
-                projects.map((project) => (
-                  <SelectItem key={project.id} value={project.name}>
-                    {project.name}
-                  </SelectItem>
-                ))
-              )}
-            </SelectContent>
-          </Select>
-        </div>
+              ))
+            )}
+          </SelectContent>
+        </Select>
+      </div>
 
-
-        <div className="space-y-2">
-          <Label htmlFor="month">Month</Label>
-          <Select
-            value={filters.month || 'all'}
-            onValueChange={(value: string) =>
-              handleFilterChange('month', value === 'all' ? '' : value)
-            }
-          >
-            <SelectTrigger id="month">
-              <SelectValue placeholder="All months" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All months</SelectItem>
-              {months.map((month, index) => (
-                <SelectItem key={month} value={String(index + 1).padStart(2, '0')}>
-                  {month}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="space-y-2">
-          <Label>Observation Types</Label>
-          <div className="space-y-2 border border-input rounded-md p-3 max-h-48 overflow-y-auto">
-            {observationTypes.map((type) => (
-              <div key={type} className="flex items-center space-x-2">
-                <Checkbox
-                  id={`type-${type}`}
-                  checked={filters.types.includes(type)}
-                  onCheckedChange={() => handleTypeToggle(type)}
-                />
-                <label htmlFor={`type-${type}`} className="text-sm cursor-pointer flex-1">
-                  {type}
-                </label>
-              </div>
+      <div className="space-y-2">
+        <Label htmlFor="month">Month</Label>
+        <Select
+          value={filters.month || 'all'}
+          onValueChange={(value: string) =>
+            handleFilterChange('month', value === 'all' ? '' : value)
+          }
+        >
+          <SelectTrigger id="month">
+            <SelectValue placeholder="All months" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All months</SelectItem>
+            {months.map((month, index) => (
+              <SelectItem key={month} value={String(index + 1).padStart(2, '0')}>
+                {month}
+              </SelectItem>
             ))}
-          </div>
-          {filters.types.length > 0 && (
-            <p className="text-xs text-muted-foreground">
-              {filters.types.length} type{filters.types.length !== 1 ? 's' : ''} selected
-            </p>
-          )}
-        </div>
+          </SelectContent>
+        </Select>
+      </div>
 
-        <div className="space-y-2">
-          <Label htmlFor="keywords">Keywords</Label>
-          <Input
-            id="keywords"
-            placeholder="Search observations..."
-            value={filters.keywords}
-            onChange={(e) => handleFilterChange('keywords', e.target.value)}
-          />
+      <div className="space-y-2">
+        <Label>Observation Types</Label>
+        <div className="space-y-2 border border-input rounded-md p-3 max-h-48 overflow-y-auto">
+          {observationTypes.map((type) => (
+            <div key={type} className="flex items-center space-x-2">
+              <Checkbox
+                id={`type-${type}`}
+                checked={filters.types.includes(type)}
+                onCheckedChange={() => handleTypeToggle(type)}
+              />
+              <label htmlFor={`type-${type}`} className="text-sm cursor-pointer flex-1">
+                {type}
+              </label>
+            </div>
+          ))}
         </div>
+        {filters.types.length > 0 && (
+          <p className="text-xs text-muted-foreground">
+            {filters.types.length} type{filters.types.length !== 1 ? 's' : ''} selected
+          </p>
+        )}
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="keywords">Keywords</Label>
+        <Input
+          id="keywords"
+          placeholder="Search observations..."
+          value={filters.keywords}
+          onChange={(e) => handleFilterChange('keywords', e.target.value)}
+        />
+      </div>
     </Card>
   );
 }

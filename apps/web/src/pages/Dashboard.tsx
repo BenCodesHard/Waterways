@@ -18,7 +18,7 @@ import { LoginPage } from './LoginPage';
 
 export function Dashboard() {
   const { user } = useAuth();
-+  console.log('Dashboard auth user:', user);
+  console.log('Dashboard auth user:', user);
   const [showLogin, setShowLogin] = useState(false);
   const [observations, setObservations] = useState<Observation[]>([]);
   const [, setLoading] = useState(true);
@@ -160,7 +160,11 @@ export function Dashboard() {
         if (!observerNameLower.includes(userNameLower)) {
           return false;
         }
-      } else if (filters.myProjects && filters.myProjects !== 'all' && filters.myProjects !== 'my') {
+      } else if (
+        filters.myProjects &&
+        filters.myProjects !== 'all' &&
+        filters.myProjects !== 'my'
+      ) {
         // filter by specific project name
         if (obs.projectName !== filters.myProjects) {
           return false;

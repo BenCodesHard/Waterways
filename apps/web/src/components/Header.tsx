@@ -262,16 +262,25 @@ export function Header({
                 className="w-[200px] bg-background"
               />
 
-              <Select value={filters.myProjects || 'all'} onValueChange={(value: string) => handleFilterChange('myProjects', value)}>
+              <Select
+                value={filters.myProjects || 'all'}
+                onValueChange={(value: string) => handleFilterChange('myProjects', value)}
+              >
                 <SelectTrigger className="w-[160px] bg-background">
                   <SelectValue placeholder="All Projects" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Projects</SelectItem>
                   {projects && projects.length > 0 ? (
-                    projects.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)
+                    projects.map((p) => (
+                      <SelectItem key={p} value={p}>
+                        {p}
+                      </SelectItem>
+                    ))
                   ) : (
-                    <SelectItem value="none" disabled>No projects yet</SelectItem>
+                    <SelectItem value="none" disabled>
+                      No projects yet
+                    </SelectItem>
                   )}
                 </SelectContent>
               </Select>

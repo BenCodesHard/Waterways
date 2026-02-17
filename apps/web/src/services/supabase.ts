@@ -12,13 +12,15 @@ if (!supabaseUrl || !supabaseAnonKey) {
 }
 
 /**
- * Supabase client for web app with localStorage for session persistence.
+ * Supabase client for web app with sessionStorage for session persistence.
  */
+const authStorage = typeof window !== 'undefined' ? window.sessionStorage : undefined;
+
 export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
   auth: {
     persistSession: true,
     autoRefreshToken: true,
-    storage: globalThis.localStorage,
+    storage: authStorage,
   },
 });
 
