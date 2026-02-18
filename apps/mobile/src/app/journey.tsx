@@ -1,9 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import JourneyScreen from '../screens/JourneyScreen';
 import { createTrip } from '../database/TripManager';
 import { getSession } from '@waterways/shared/src/supabase/auth';
-import { getCurrentCoordinates } from '../services/LocationService';
+import { getCurrentCoordinates, startLocationTracking } from '../services/LocationService';
+import { OFFLINE_USER_ID } from '../services/OfflineService';
+
+const ACTIVE_TRIP_KEY = '@waterways:active_trip_id';
 
 export default function JourneyRoute() {
   const [tripId, setTripId] = useState<string | null>(null);
@@ -12,35 +16,60 @@ export default function JourneyRoute() {
 
   useEffect(() => {
     let mounted = true;
+
     (async () => {
       setCreating(true);
-      let userId = 'local-user';
-      try {
-        const { data } = await getSession();
-        const user = data?.session?.user;
-        if (user?.id) userId = user.id;
-      } catch (e) {
-        console.warn('Could not read session for trip creation:', e);
-      }
 
       try {
+        // Start location tracking immediately when starting a journey
+        await startLocationTracking();
+
+        // Check if there's an active trip in storage
+        const existingTripId = await AsyncStorage.getItem(ACTIVE_TRIP_KEY);
+
+        if (existingTripId) {
+          console.log('[JourneyRoute] Using existing trip:', existingTripId);
+          if (mounted) {
+            setTripId(existingTripId);
+            setCreating(false);
+          }
+          return;
+        }
+
+        // No existing trip, create a new one
+        console.log('[JourneyRoute] No existing trip, creating new one...');
+
+        let userId = OFFLINE_USER_ID; // Default to offline user ID
+        try {
+          const { data } = await getSession();
+          const user = data?.session?.user;
+          if (user?.id) userId = user.id;
+        } catch (e) {
+          console.warn('Could not read session for trip creation:', e);
+        }
+
         const coordinates = await getCurrentCoordinates();
         const id = await createTrip({
           user_id: userId,
           start_latitude: coordinates.latitude,
           start_longitude: coordinates.longitude,
         });
+
+        // Store the new trip ID
+        await AsyncStorage.setItem(ACTIVE_TRIP_KEY, id);
+
         if (mounted) {
           setTripId(id);
-          console.log('Created trip:', id, coordinates);
+          console.log('[JourneyRoute] Created new trip:', id, coordinates);
         }
       } catch (err) {
-        console.error('Failed to create trip on mount:', err);
-        if (mounted) setError(`Failed to create trip: ${err}`);
+        console.error('Failed to initialize trip:', err);
+        if (mounted) setError(`Failed to initialize trip: ${err}`);
       } finally {
         if (mounted) setCreating(false);
       }
     })();
+
     return () => {
       mounted = false;
     };
@@ -63,4 +92,10 @@ export default function JourneyRoute() {
   }
 
   return <JourneyScreen tripId={tripId} />;
+}
+
+// Export function to clear active trip (call this when ending journey)
+export async function clearActiveTrip() {
+  await AsyncStorage.removeItem(ACTIVE_TRIP_KEY);
+  console.log('[JourneyRoute] Cleared active trip');
 }

@@ -16,7 +16,7 @@ export default {
     orientation: 'portrait',
     icon: './assets/icon.png',
     userInterfaceStyle: 'light',
-    newArchEnabled: true,
+    newArchEnabled: false,
 
     splash: {
       image: './assets/splash-icon.png',
@@ -24,11 +24,9 @@ export default {
       backgroundColor: '#ffffff',
     },
 
-    ios: {
-      supportsTablet: true,
-    },
-
     android: {
+      package: 'com.waterways.mobile',
+      permissions: ['android.permission.RECORD_AUDIO', 'android.permission.INTERNET'],
       adaptiveIcon: {
         foregroundImage: './assets/adaptive-icon.png',
         backgroundColor: '#ffffff',
@@ -37,11 +35,7 @@ export default {
       predictiveBackGestureEnabled: false,
     },
 
-    web: {
-      favicon: './assets/favicon.png',
-    },
-
-    plugins: ['expo-router'],
+    plugins: ['expo-router', './plugins/withAndroidCompatibility.js'],
 
     experiments: {
       typedRoutes: true,
@@ -51,6 +45,13 @@ export default {
     extra: {
       EXPO_PUBLIC_SUPABASE_URL: process.env.EXPO_PUBLIC_SUPABASE_URL,
       EXPO_PUBLIC_SUPABASE_ANON_KEY: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY,
+      eas: {
+        projectId: 'de247055-1e3a-4887-8d8b-1b633101d7b8',
+      },
+      // Ensure Expo Router knows the `src/app` location in this workspace
+      router: {
+        root: 'src/app',
+      },
     },
   },
 };

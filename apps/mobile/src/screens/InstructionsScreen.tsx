@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import styles from '../styles/InstructionsScreen.styles';
 import Accordion from '../components/instruction/Accodian';
 import InstructionRow from '../components/instruction/InstuctionRow';
 import VoiceCommandStructure from '../components/instruction/VoiceCommandStructure';
@@ -56,50 +57,34 @@ const InstructionsScreen = () => {
           />
           <InstructionRow
             command="End journey"
-            description="Stops and saves the current trip recording."
+            description="Stops and saves the current trip recording. It may take a few seconds to process your observations."
           />
         </Accordion>
 
         {/* 6. Review & Navigation (General Commands) - ACCORDION */}
-        <Accordion title="Review & Navigation">
+        <Accordion title="Navigation">
           <InstructionRow
-            command="Show history"
+            command="View Previous Journeys"
             description="Displays the list of previously saved journeys."
           />
-          <InstructionRow command="Go home" description="Navigates back to the main home screen." />
+          <InstructionRow
+            command="View Draft Journeys"
+            description="Shows any unsubmitted journeys."
+          />
+          <InstructionRow command="Home" description="Navigates back to the main home screen." />
+          <InstructionRow
+            command="Map"
+            description="Opens the map view to see observations made."
+          />
+          <InstructionRow command="Settings" description="Opens the app settings menu." />
+          <InstructionRow
+            command="My Projects"
+            description="Provides access to all projects you are apart of."
+          />
         </Accordion>
       </View>
     </ScrollView>
   );
 };
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#020617',
-    paddingHorizontal: 15,
-  },
-  content: {
-    paddingVertical: 20,
-    paddingBottom: 50,
-  },
-  mainTitle: {
-    fontSize: 26,
-    fontWeight: 'bold',
-    color: '#F9FAFB',
-    marginBottom: 10,
-    textAlign: 'center',
-  },
-  description: {
-    color: '#cbd5e1',
-    fontSize: 16,
-    marginBottom: 30,
-    textAlign: 'center',
-    lineHeight: 22,
-    borderBottomWidth: 1,
-    borderBottomColor: '#1e293b',
-    paddingBottom: 20,
-  },
-});
 
 export default InstructionsScreen;
