@@ -1,8 +1,13 @@
 /* eslint-disable no-undef */
 /// <reference lib="dom" />
 // Polyfill fetch for Node.js (Jest)
-import 'cross-fetch/polyfill';
 export {}; // Make this file a module
+
+if (typeof globalThis.fetch === 'undefined') {
+  globalThis.fetch = (async () => {
+    throw new Error('Global fetch is not available in the Jest runtime.');
+  }) as typeof fetch;
+}
 
 // Set process.env for Supabase in tests
 process.env.VITE_SUPABASE_URL = 'http://localhost:54321';

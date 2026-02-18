@@ -84,9 +84,24 @@ describe('fetchDailyObservations', () => {
 
     const result = await fetchDailyObservations();
 
+    const createdAt = '2026-02-04T10:30:00.000Z';
+    const createdLocal = new Date(createdAt);
+    const expectedDate = [
+      createdLocal.getFullYear(),
+      String(createdLocal.getMonth() + 1).padStart(2, '0'),
+      String(createdLocal.getDate()).padStart(2, '0'),
+    ].join('-');
+    const expectedTimestamp = createdLocal.toLocaleTimeString('en-GB', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+
     expect(result[0]).toMatchObject({
       id: 'obs-123',
+      createdAt,
       projectName: 'Test Project',
+      timestamp: expectedTimestamp,
+      date: expectedDate,
       observation: 'Test observation text',
       observerName: 'John Doe',
       userId: 'user-456',

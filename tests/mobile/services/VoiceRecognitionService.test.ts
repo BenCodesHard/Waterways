@@ -18,7 +18,7 @@ jest.mock('@react-native-voice/voice', () => ({
   __esModule: true,
   ...mockVoiceModule,
   default: mockVoiceModule,
-}));
+}), { virtual: true });
 
 import VoiceRecognitionService from '../../../apps/mobile/src/services/VoiceRecognitionService';
 
