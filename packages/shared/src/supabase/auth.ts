@@ -47,7 +47,7 @@ export const resetPassword = async (newPassword: string) => {
 };
 
 export const resetEmail = async (newEmail: string) => {
-  return await supabase.auth.updateUser({ email: newEmail});
+  return await supabase.auth.updateUser({ email: newEmail });
 };
 
 export const deleteAccount = async () => {

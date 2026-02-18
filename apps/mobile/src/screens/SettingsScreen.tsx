@@ -280,32 +280,31 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
       return;
     }
 
+    if (!userProfile?.email) {
+      setPasswordError('No user is currently signed in');
+      return;
+    }
 
-        if (!userProfile?.email) {
-          setPasswordError('No user is currently signed in');
-          return;
-        }
+    try {
+      const { error: signInError } = await signIn(userProfile.email, currentPassword);
+      if (signInError) {
+        setPasswordError(signInError.message || 'Current password is incorrect');
+        return;
+      }
 
-        try {
-          const { error: signInError } = await signIn(userProfile.email, currentPassword);
-          if (signInError) {
-            setPasswordError(signInError.message || 'Current password is incorrect');
-            return;
-          }
+      const { error: updatePasswordError } = await resetPassword(newPassword);
+      if (updatePasswordError) {
+        setPasswordError(updatePasswordError.message || 'Unable to update password');
+        return;
+      }
 
-          const { error: updatePasswordError } = await resetPassword(newPassword);
-          if (updatePasswordError) {
-            setPasswordError(updatePasswordError.message || 'Unable to update password');
-            return;
-          }
-
-          setShowPasswordDialog(false);
-          setCurrentPassword('');
-          setNewPassword('');
-          setConfirmPassword('');
-        } catch (error) {
-          console.error('Password change error:', error);
-          setPasswordError('An unexpected error occurred while updating your password');
+      setShowPasswordDialog(false);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+    } catch (error) {
+      console.error('Password change error:', error);
+      setPasswordError('An unexpected error occurred while updating your password');
     }
   };
 
