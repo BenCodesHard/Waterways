@@ -1,8 +1,9 @@
+/* global setTimeout */
 import { createContext, useContext, useState, useEffect, useMemo, ReactNode } from 'react';
 import { supabase } from '../services/supabase';
 import type { User as SupabaseUser } from '@supabase/supabase-js';
 import { getUserProjects } from '../api/projects';
-import { setTimeout } from 'timers';
+// Use browser setTimeout instead of Node.js timers
 
 interface User {
   id: string;

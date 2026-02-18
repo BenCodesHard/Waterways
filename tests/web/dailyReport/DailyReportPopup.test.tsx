@@ -10,10 +10,10 @@
  */
 
 import { fetchDailyObservations } from '../../../apps/web/src/api/observations';
-import { supabase } from '../../../apps/web/src/supabase/client';
+import { supabase } from '../../../apps/web/src/services/supabase';
 
 // Mock Supabase client
-jest.mock('../../../apps/web/src/supabase/client', () => ({
+jest.mock('../../../apps/web/src/services/supabase', () => ({
   supabase: {
     from: jest.fn(),
   },

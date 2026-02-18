@@ -15,11 +15,15 @@ module.exports = {
     },
   },
   moduleNameMapper: {
+    '^./supabaseEnv$': '<rootDir>/../../apps/web/src/services/supabaseEnv.node.ts',
     '^@waterways/shared/(.*)$': '<rootDir>/../../packages/shared/src/$1',
     '^@waterways/shared$': '<rootDir>/../../packages/shared/src',
     '\\.(css|less|scss|sass)$': 'identity-obj-proxy',
   },
   transform: {},
+  setupFiles: [
+    '<rootDir>/../setup.ts'
+  ],
   collectCoverageFrom: [
     '<rootDir>/../../apps/web/**/*.{ts,tsx}',
     '!**/*.d.ts',
