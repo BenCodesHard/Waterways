@@ -45,3 +45,13 @@ export const verifyResetPasswordOtp = async (email: string, otp: string) => {
 export const resetPassword = async (newPassword: string) => {
   return await supabase.auth.updateUser({ password: newPassword });
 };
+
+export const resetEmail = async (newEmail: string) => {
+  return await supabase.auth.updateUser({ email: newEmail});
+};
+
+export const deleteAccount = async () => {
+  return await supabase.functions.invoke('delete-account', {
+    body: {},
+  });
+};
