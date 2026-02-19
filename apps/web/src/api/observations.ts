@@ -126,11 +126,18 @@ export async function fetchObservations(): Promise<Observation[]> {
       : 'Unknown Observer';
 
     const createdRaw = r.created_at ?? '';
-    const date = createdRaw ? createdRaw.slice(0, 10) : '';
 
+    // Derive date and time from the user's local timezone, not the UTC slice
+    let date = '';
     let timestamp = '';
     if (createdRaw) {
       const created = new Date(createdRaw);
+      // Local date in YYYY-MM-DD format
+      date = [
+        created.getFullYear(),
+        String(created.getMonth() + 1).padStart(2, '0'),
+        String(created.getDate()).padStart(2, '0'),
+      ].join('-');
       timestamp = created.toLocaleTimeString('en-GB', {
         hour: '2-digit',
         minute: '2-digit',
@@ -152,6 +159,7 @@ export async function fetchObservations(): Promise<Observation[]> {
         lng,
         name: 'Observation location',
       },
+      createdAt: createdRaw,
       timestamp,
       date,
       observation: r.observation ?? '',
@@ -224,11 +232,17 @@ export async function fetchDailyObservations(): Promise<Observation[]> {
       : 'Unknown Observer';
 
     const createdRaw = r.created_at ?? '';
-    const date = createdRaw ? createdRaw.slice(0, 10) : '';
 
+    // Derive date and time from the user's local timezone, not the UTC slice
+    let date = '';
     let timestamp = '';
     if (createdRaw) {
       const created = new Date(createdRaw);
+      date = [
+        created.getFullYear(),
+        String(created.getMonth() + 1).padStart(2, '0'),
+        String(created.getDate()).padStart(2, '0'),
+      ].join('-');
       timestamp = created.toLocaleTimeString('en-GB', {
         hour: '2-digit',
         minute: '2-digit',
@@ -250,6 +264,7 @@ export async function fetchDailyObservations(): Promise<Observation[]> {
         lng,
         name: 'Observation location',
       },
+      createdAt: createdRaw,
       timestamp,
       date,
       observation: r.observation ?? '',

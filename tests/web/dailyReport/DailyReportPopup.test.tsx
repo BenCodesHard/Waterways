@@ -174,6 +174,7 @@ describe('DailyReportPopup - Component Logic Tests', () => {
       expect(result[0]).toHaveProperty('observation');
       expect(result[0]).toHaveProperty('observerName');
       expect(result[0]).toHaveProperty('projectName');
+      expect(result[0]).toHaveProperty('createdAt');
       expect(result[0]).toHaveProperty('timestamp');
       expect(result[0]).toHaveProperty('date');
       expect(result[0]).toHaveProperty('type');

@@ -35,8 +35,8 @@ export function DailyReportPopup({ open, onClose }: DailyReportPopupProps) {
     }
   };
 
-  const formatTimeAgo = (date: string, timestamp: string) => {
-    const observationDate = new Date(`${date}T${timestamp}`);
+  const formatTimeAgo = (createdAt: string) => {
+    const observationDate = new Date(createdAt);
     const now = new Date();
     const diffMs = now.getTime() - observationDate.getTime();
     const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
@@ -103,7 +103,7 @@ export function DailyReportPopup({ open, onClose }: DailyReportPopupProps) {
                       <Clock className="size-4" />
                       <span>{obs.timestamp}</span>
                       <span className="text-gray-300">•</span>
-                      <span>{formatTimeAgo(obs.date, obs.timestamp)}</span>
+                      <span>{formatTimeAgo(obs.createdAt)}</span>
                     </div>
                     <Badge variant="secondary" className="text-xs">
                       {obs.type}
