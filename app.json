@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "extra": {
+      "eas": {
+        "projectId": "0887c438-4747-448d-ae66-c249941ca53f"
+      }
+    },
+    "android": {
+      "package": "mobil.test"
+    }
+  }
+}

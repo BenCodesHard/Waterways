@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import styles from '../styles/SettingsScreen.styles';
-import { getSession, signOut } from 'packages/shared/src/supabase/auth';
+import { getSession, signOut } from '@waterways/shared/src/supabase/auth';
 import { TOKENS } from '../styles/SettingsScreen.styles';
 import { Ionicons } from '@expo/vector-icons';
 import { Switch } from 'react-native';

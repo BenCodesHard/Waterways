@@ -11,6 +11,7 @@
     "run:android": "expo run:android",
     "install:debug": "cd android && ./gradlew installDebug",
     "build:apk": "cd android && ./gradlew assembleDebug",
+    "check:release-config": "node ./scripts/check-release-config.js",
     "start:dev-client": "expo start --dev-client",
     "ios": "expo run:ios"
   },
@@ -22,6 +23,7 @@
     "expo-audio": "^1.0.15",
     "expo-camera": "^17.0.9",
     "expo-constants": "~18.0.10",
+    "expo-dev-client": "~6.0.20",
     "expo-file-system": "^19.0.19",
     "expo-linking": "~8.0.8",
     "expo-location": "^19.0.7",
@@ -40,21 +42,9 @@
   },
   "devDependencies": {
     "@types/react": "~19.1.10",
+    "babel-plugin-module-resolver": "^5.0.2",
     "babel-plugin-transform-inline-environment-variables": "^0.4.4",
     "typescript": "~5.9.2"
-  },
-  "scripts": {
-    "start": "expo start",
-    "android": "expo run:android",
-    "web": "expo start --web",
-    "type-check": "tsc --noEmit",
-    "prebuild": "expo prebuild --clean",
-    "run:android": "expo run:android",
-    "install:debug": "cd android && ./gradlew installDebug",
-    "build:apk": "cd android && ./gradlew assembleDebug",
-    "check:release-config": "node ./scripts/check-release-config.js",
-    "start:dev-client": "expo start --dev-client",
-    "ios": "expo run:ios"
   },
   "overrides": {
     "glob": "11.1.0",

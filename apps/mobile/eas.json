@@ -9,7 +9,14 @@
       "distribution": "internal"
     },
     "preview": {
-      "distribution": "internal"
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "https://gvitbturpeirneatzagn.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd2aXRidHVycGVpcm5lYXR6YWduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjI3OTc4NTksImV4cCI6MjA3ODM3Mzg1OX0.ngFE75RnC06gLZo5wxU_fbf-IbCx5HgG_lcI49hm5bg"
+      }
     },
     "production": {
       "autoIncrement": true

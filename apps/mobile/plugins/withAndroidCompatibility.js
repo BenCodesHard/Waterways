@@ -6,11 +6,11 @@ const { AndroidConfig, withAndroidManifest, withAppBuildGradle, withGradleProper
 
 const withAndroidCompatibility = (config) => {
   config = withGradleProperties(config, (gradleConfig) => {
-    gradleConfig.modResults = AndroidConfig.BuildProperties.updateAndroidBuildProperty(
-      gradleConfig.modResults,
-      'android.enableJetifier',
-      'true'
-    );
+    // Add jetifier property to enable AndroidX compatibility
+    const properties = gradleConfig.modResults;
+    if (properties && typeof properties === 'object') {
+      properties['android.enableJetifier'] = 'true';
+    }
     return gradleConfig;
   });
 
@@ -47,7 +47,7 @@ const withAndroidCompatibility = (config) => {
   config = withAppBuildGradle(config, (gradleConfig) => {
     const dynamicEntryLine =
       '    entryFile = file(["node", "-e", "require(\'expo/scripts/resolveAppEntry\')", projectRoot, "android", "absolute"].execute(null, rootDir).text.trim())';
-    const staticEntryBlock = '    root = file("../../../..")\n    entryFile = file("../../index.ts")';
+    const staticEntryBlock = '    root = file("../../../..")\n    entryFile = file("../../index.tsx")';
 
     if (gradleConfig.modResults.contents.includes(dynamicEntryLine)) {
       gradleConfig.modResults.contents = gradleConfig.modResults.contents.replace(

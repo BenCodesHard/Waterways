@@ -1,15 +1,21 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from '../models/database-types';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import Constants from 'expo-constants';
 
-// Environment variables should be set in .env file at project root
-const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL || '';
-const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || '';
+// Resolve Supabase credentials from environment / Expo config
+const supabaseUrl =
+	process.env.EXPO_PUBLIC_SUPABASE_URL ||
+	Constants.expoConfig?.extra?.EXPO_PUBLIC_SUPABASE_URL;
+
+const supabaseAnonKey =
+	process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ||
+	Constants.expoConfig?.extra?.EXPO_PUBLIC_SUPABASE_ANON_KEY;
 
 if (!supabaseUrl || !supabaseAnonKey) {
-  console.error(
-    'Missing Supabase environment variables. Please check your .env file contains SUPABASE_URL and SUPABASE_ANON_KEY. For mobile, ensure babel.config.js is configured to inline these variables.'
-  );
+	throw new Error(
+		'Missing Supabase environment variables. Please set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY in your .env (and ensure they are passed through to Expo).',
+	);
 }
 
 /**
