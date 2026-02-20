@@ -46,11 +46,7 @@ export const EXPECTED_SCHEMA: Record<string, string[]> = {
     'sync_status',
     'last_synced_at',
   ],
-  settings: [
-    'id',
-    'dark_mode_enabled',
-    'notifications_enabled',
-  ],
+  settings: ['id', 'dark_mode_enabled', 'notifications_enabled'],
 };
 
 // ============================================

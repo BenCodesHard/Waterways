@@ -64,7 +64,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [isDarkMode, setIsDarkMode] = useState(true);
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [showNameOnMap, setShowNameOnMap] = useState(true);
-  
+
   // Used to prevent multiple rapid updates
   const [isUpdatingShowNameOnMap, setIsUpdatingShowNameOnMap] = useState(false);
 
@@ -788,10 +788,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
       >
         <View style={styles.switchRow}>
           <Text style={styles.fieldLabel}>Disable all notifications</Text>
-          <Switch
-            value={!notificationsEnabled}
-            onValueChange={handleDisableNotificationsToggle}
-          />
+          <Switch value={!notificationsEnabled} onValueChange={handleDisableNotificationsToggle} />
         </View>
         <View style={styles.modalFooter}>
           <TouchableOpacity

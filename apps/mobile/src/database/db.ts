@@ -101,7 +101,7 @@ async function ensureHealthyConnection(): Promise<void> {
   }
 
   try {
-    await db.getAllAsync<{ ok: number }>('SELECT 1 AS ok;');
+    await db.execAsync('SELECT 1;');
   } catch (error) {
     if (!isNativeDatabaseNullPointer(error)) {
       throw error;
@@ -310,7 +310,7 @@ async function validateSchema(): Promise<boolean> {
 export async function initializeDatabase(): Promise<void> {
   if (db) {
     try {
-      await db.getAllAsync<{ ok: number }>('SELECT 1 AS ok;');
+      await db.execAsync('SELECT 1;');
       return;
     } catch (error) {
       if (!isNativeDatabaseNullPointer(error)) {
