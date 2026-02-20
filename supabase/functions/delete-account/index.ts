@@ -63,6 +63,53 @@ serve(async (req: Request): Promise<Response> => {
       },
     });
 
+    const { error: anonymizeObservationsError } = await adminClient
+      .from('observations')
+      .update({ user_id: null })
+      .eq('user_id', user.id);
+
+    if (anonymizeObservationsError) {
+      return new Response(
+        JSON.stringify({ error: `Failed to anonymize user observations: ${anonymizeObservationsError.message}` }),
+        {
+          status: 400,
+          headers: { 'Content-Type': 'application/json', ...corsHeaders },
+        }
+      );
+    }
+
+    const { error: anonymizeTripsError } = await adminClient
+      .from('trips')
+      .update({ user_id: null })
+      .eq('user_id', user.id);
+
+    if (anonymizeTripsError) {
+      return new Response(
+        JSON.stringify({ error: `Failed to anonymize user trips: ${anonymizeTripsError.message}` }),
+        {
+          status: 400,
+          headers: { 'Content-Type': 'application/json', ...corsHeaders },
+        }
+      );
+    }
+
+    const { error: deleteMembershipError } = await adminClient
+      .from('project_membership')
+      .delete()
+      .eq('user_id', user.id);
+
+    if (deleteMembershipError) {
+      return new Response(
+        JSON.stringify({
+          error: `Failed to delete user project memberships: ${deleteMembershipError.message}`,
+        }),
+        {
+          status: 400,
+          headers: { 'Content-Type': 'application/json', ...corsHeaders },
+        }
+      );
+    }
+
     const { error: deleteError } = await adminClient.auth.admin.deleteUser(user.id);
 
     if (deleteError) {

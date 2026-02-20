@@ -16,6 +16,7 @@ import { supabase } from 'packages/shared/src/supabase/client';
 import { TOKENS } from '../styles/SettingsScreen.styles';
 import { Ionicons } from '@expo/vector-icons';
 import { Switch } from 'react-native';
+import { getLocalSettings, updateLocalSettings } from '../database/db';
 
 interface UserProfile {
   name: string;
@@ -31,7 +32,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
   onNavigateToProjects,
   onSignOutSuccess,
 }) => {
-  const MIN_PASSWORD_LENGTH = 4;
+  const MIN_PASSWORD_LENGTH = 8;
   const PASSWORD_SPECIAL_CHAR_REGEX = /[^A-Za-z0-9]/;
 
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
@@ -59,40 +60,108 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [deleteError, setDeleteError] = useState('');
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
 
-  // Toggles (wire these to your real settings storage later)
-  const [isDarkMode, setIsDarkMode] = useState(false);
+  // Toggles
+  const [isDarkMode, setIsDarkMode] = useState(true);
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+  const [showNameOnMap, setShowNameOnMap] = useState(true);
+  
+  // Used to prevent multiple rapid updates
+  const [isUpdatingShowNameOnMap, setIsUpdatingShowNameOnMap] = useState(false);
 
   const loadUserProfile = async () => {
-    const { data, error } = await supabase.auth.getUser();
+    const {
+      data: { session },
+      error,
+    } = await supabase.auth.getSession();
 
     if (error) {
-      console.error('Error getting user:', error);
+      console.error('Error getting session:', error);
       setUserProfile(null);
       return;
     }
 
-    const user = data.user;
+    const user = session?.user;
     const email = user?.email ?? null;
+
+    let firstNameFromDb: string | null = null;
+    let lastNameFromDb: string | null = null;
+    let showNameOnMapFromDb = true;
+
+    if (user) {
+      const { data: dbUser, error: dbUserError } = await supabase
+        .from('users')
+        .select('first_name, last_name, share_name_on_map')
+        .eq('id', user.id)
+        .maybeSingle();
+
+      if (dbUserError) {
+        console.warn('Error loading users row in SettingsScreen:', dbUserError);
+      } else if (dbUser) {
+        firstNameFromDb = dbUser.first_name;
+        lastNameFromDb = dbUser.last_name;
+        showNameOnMapFromDb = dbUser.share_name_on_map ?? true;
+      }
+    }
+
+    const fullNameFromDb = [firstNameFromDb, lastNameFromDb]
+      .filter((part): part is string => typeof part === 'string' && part.trim().length > 0)
+      .join(' ')
+      .trim();
+
     const nameFromMeta =
+      fullNameFromDb ||
       (user?.user_metadata?.full_name as string | undefined) ||
       (user?.user_metadata?.name as string | undefined) ||
       (email ? email.split('@')[0] : undefined);
 
-    if (email) {
+    if (user && email) {
       setUserProfile({
         email,
         name: nameFromMeta ? String(nameFromMeta) : 'User',
       });
+      setShowNameOnMap(showNameOnMapFromDb);
     } else {
       setUserProfile(null);
+      setShowNameOnMap(true);
+    }
+  };
+
+  const loadLocalSettings = async () => {
+    try {
+      const localSettings = await getLocalSettings();
+      setIsDarkMode(localSettings.darkModeEnabled);
+      setNotificationsEnabled(localSettings.notificationsEnabled);
+    } catch (error) {
+      console.warn('Failed to load local settings:', error);
     }
   };
 
   // Fetch the user's email on mount using the existing getSession
   useEffect(() => {
     loadUserProfile();
+    loadLocalSettings();
   }, []);
+
+  const handleDarkModeToggle = async (value: boolean) => {
+    setIsDarkMode(value);
+
+    try {
+      await updateLocalSettings({ darkModeEnabled: value });
+    } catch (error) {
+      console.warn('Failed to persist dark mode setting:', error);
+    }
+  };
+
+  const handleDisableNotificationsToggle = async (disabled: boolean) => {
+    const nextNotificationsEnabled = !disabled;
+    setNotificationsEnabled(nextNotificationsEnabled);
+
+    try {
+      await updateLocalSettings({ notificationsEnabled: nextNotificationsEnabled });
+    } catch (error) {
+      console.warn('Failed to persist notifications setting:', error);
+    }
+  };
 
   const initials = useMemo(() => {
     const name = userProfile?.name?.trim();
@@ -361,6 +430,41 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
     }
   };
 
+  const handleShowNameOnMapToggle = async (value: boolean) => {
+    if (isUpdatingShowNameOnMap) return;
+
+    const {
+      data: { session },
+      error: sessionError,
+    } = await supabase.auth.getSession();
+
+    if (sessionError || !session?.user) {
+      Alert.alert('Error', 'Unable to update setting right now. Please try again.');
+      return;
+    }
+
+    const previousValue = showNameOnMap;
+    setShowNameOnMap(value);
+    setIsUpdatingShowNameOnMap(true);
+
+    try {
+      const { error: updateError } = await supabase
+        .from('users')
+        .update({ share_name_on_map: value })
+        .eq('id', session.user.id);
+
+      if (updateError) {
+        throw updateError;
+      }
+    } catch (error: any) {
+      console.error('Error updating share_name_on_map:', error);
+      setShowNameOnMap(previousValue);
+      Alert.alert('Update failed', error?.message || 'Unable to save this setting.');
+    } finally {
+      setIsUpdatingShowNameOnMap(false);
+    }
+  };
+
   return (
     <SafeAreaView style={styles.root} edges={['left', 'right']}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
@@ -505,10 +609,21 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
           <View style={styles.cardBody}>
             <View style={styles.switchRow}>
               <View style={styles.rowLeft}>
+                <Ionicons name="person-outline" size={20} color={TOKENS.primary} />
+                <Text style={styles.rowLabel}>Show my name on map</Text>
+              </View>
+              <Switch
+                value={showNameOnMap}
+                onValueChange={handleShowNameOnMapToggle}
+                disabled={isUpdatingShowNameOnMap}
+              />
+            </View>
+            <View style={styles.switchRow}>
+              <View style={styles.rowLeft}>
                 <Ionicons name="moon-outline" size={20} color={TOKENS.primary} />
                 <Text style={styles.rowLabel}>Dark mode</Text>
               </View>
-              <Switch value={isDarkMode} onValueChange={setIsDarkMode} />
+              <Switch value={isDarkMode} onValueChange={handleDarkModeToggle} />
             </View>
           </View>
         </View>
@@ -675,7 +790,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
           <Text style={styles.fieldLabel}>Disable all notifications</Text>
           <Switch
             value={!notificationsEnabled}
-            onValueChange={(checked) => setNotificationsEnabled(!checked)}
+            onValueChange={handleDisableNotificationsToggle}
           />
         </View>
         <View style={styles.modalFooter}>
