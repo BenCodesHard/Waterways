@@ -2,6 +2,9 @@
   "name": "waterways-app",
   "version": "1.0.0",
   "private": true,
+  "engines": {
+    "node": ">=20 <21"
+  },
   "workspaces": [
     "apps/*",
     "packages/*"
@@ -12,6 +15,11 @@
   },
   "scripts": {
     "mobile": "yarn workspace @waterways/mobile start",
+    "mobile:expo-config": "cd apps/mobile && node ../../node_modules/expo/bin/cli config --type public",
+    "mobile:eas:build:ios:development": "cd apps/mobile && cross-env EAS_SKIP_AUTO_FINGERPRINT=1 eas build --non-interactive -p ios --profile development",
+    "mobile:eas:build:ios:dev-device": "cd apps/mobile && cross-env EAS_SKIP_AUTO_FINGERPRINT=1 eas build --non-interactive -p ios --profile development",
+    "mobile:eas:build:ios": "cd apps/mobile && cross-env EAS_SKIP_AUTO_FINGERPRINT=1 eas build --non-interactive -p ios --profile production",
+    "mobile:eas:build:ios:ci": "cd apps/mobile && cross-env EAS_SKIP_AUTO_FINGERPRINT=1 eas build --non-interactive -p ios --profile production",
     "web": "cross-env VITE_CJS_IGNORE_WARNING=true yarn workspace @waterways/web dev",
     "build:shared": "yarn workspace @waterways/shared build",
     "types:generate": "npx supabase gen types typescript --project-id gvitbturpeirneatzagn > packages/shared/src/models/database-types.ts",
@@ -34,7 +42,8 @@
     "lint:fix": "npx eslint \"apps/**/*.{ts,tsx}\" \"packages/**/*.{ts,tsx}\" \"tests/**/*.{ts,tsx}\" --fix",
     "format": "npx prettier --write \"apps/**/*.{ts,tsx,json}\" \"packages/**/*.{ts,tsx,json}\" \"tests/**/*.{ts,tsx,json}\"",
     "format:check": "npx prettier --check \"apps/**/*.{ts,tsx,json}\" \"packages/**/*.{ts,tsx,json}\" \"tests/**/*.{ts,tsx,json}\"",
-    "type-check": "yarn workspace @waterways/mobile type-check && yarn workspace @waterways/web type-check && yarn workspace @waterways/shared type-check"
+    "type-check": "yarn workspace @waterways/mobile type-check && yarn workspace @waterways/web type-check && yarn workspace @waterways/shared type-check",
+    "postinstall": "patch-package"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
@@ -44,8 +53,11 @@
     "@types/node": "^24.10.0",
     "@typescript-eslint/eslint-plugin": "^8.46.4",
     "@typescript-eslint/parser": "^8.46.4",
+    "baseline-browser-mapping": "^2.9.19",
     "cross-env": "^7.0.3",
+    "cross-fetch": "^4.1.0",
     "dotenv": "^17.2.3",
+    "eas-cli": "18.0.1",
     "eslint": "^9.39.1",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.5.4",
@@ -54,6 +66,7 @@
     "eslint-plugin-react-native": "^5.0.0",
     "jest": "^29.7.0",
     "jest-expo": "^54.0.13",
+    "patch-package": "^6.5.0",
     "prettier": "^3.6.2",
     "react-test-renderer": "^19.2.0",
     "supabase": "^2.58.5",

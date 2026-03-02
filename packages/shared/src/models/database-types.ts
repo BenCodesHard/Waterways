@@ -1,10 +1,35 @@
-export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+﻿export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
     PostgrestVersion: '13.0.5';
+  };
+  graphql_public: {
+    Tables: {
+      [_ in never]: never;
+    };
+    Views: {
+      [_ in never]: never;
+    };
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json;
+          operationName?: string;
+          query?: string;
+          variables?: Json;
+        };
+        Returns: Json;
+      };
+    };
+    Enums: {
+      [_ in never]: never;
+    };
+    CompositeTypes: {
+      [_ in never]: never;
+    };
   };
   public: {
     Tables: {
@@ -64,14 +89,14 @@ export type Database = {
           {
             foreignKeyName: 'observations_trip_id_fkey';
             columns: ['trip_id'];
-            isOneToOne: true;
+            isOneToOne: false;
             referencedRelation: 'trips';
             referencedColumns: ['id'];
           },
           {
             foreignKeyName: 'observations_user_id_fkey';
             columns: ['user_id'];
-            isOneToOne: true;
+            isOneToOne: false;
             referencedRelation: 'users';
             referencedColumns: ['id'];
           },
@@ -182,7 +207,7 @@ export type Database = {
           start_location: unknown;
           start_time: string | null;
           unique_userID_localID_pair: string;
-          user_id: string;
+          user_id: string | null;
         };
         Insert: {
           created_at?: string;
@@ -193,7 +218,7 @@ export type Database = {
           start_location?: unknown;
           start_time?: string | null;
           unique_userID_localID_pair: string;
-          user_id: string;
+          user_id?: string | null;
         };
         Update: {
           created_at?: string;
@@ -204,7 +229,7 @@ export type Database = {
           start_location?: unknown;
           start_time?: string | null;
           unique_userID_localID_pair?: string;
-          user_id?: string;
+          user_id?: string | null;
         };
         Relationships: [
           {
@@ -252,6 +277,7 @@ export type Database = {
           id: string;
           last_name: string | null;
           role: string | null;
+          share_name_on_map: boolean;
           status: string | null;
           verified: boolean | null;
         };
@@ -262,6 +288,7 @@ export type Database = {
           id: string;
           last_name?: string | null;
           role?: string | null;
+          share_name_on_map?: boolean;
           status?: string | null;
           verified?: boolean | null;
         };
@@ -272,6 +299,7 @@ export type Database = {
           id?: string;
           last_name?: string | null;
           role?: string | null;
+          share_name_on_map?: boolean;
           status?: string | null;
           verified?: boolean | null;
         };
@@ -416,29 +444,6 @@ export type Database = {
       addgeometrycolumn:
         | {
             Args: {
-              column_name: string;
-              new_dim: number;
-              new_srid: number;
-              new_type: string;
-              schema_name: string;
-              table_name: string;
-              use_typmod?: boolean;
-            };
-            Returns: string;
-          }
-        | {
-            Args: {
-              column_name: string;
-              new_dim: number;
-              new_srid: number;
-              new_type: string;
-              table_name: string;
-              use_typmod?: boolean;
-            };
-            Returns: string;
-          }
-        | {
-            Args: {
               catalog_name: string;
               column_name: string;
               new_dim: number;
@@ -449,9 +454,41 @@ export type Database = {
               use_typmod?: boolean;
             };
             Returns: string;
+          }
+        | {
+            Args: {
+              column_name: string;
+              new_dim: number;
+              new_srid: number;
+              new_type: string;
+              schema_name: string;
+              table_name: string;
+              use_typmod?: boolean;
+            };
+            Returns: string;
+          }
+        | {
+            Args: {
+              column_name: string;
+              new_dim: number;
+              new_srid: number;
+              new_type: string;
+              table_name: string;
+              use_typmod?: boolean;
+            };
+            Returns: string;
           };
       disablelongtransactions: { Args: never; Returns: string };
       dropgeometrycolumn:
+        | {
+            Args: {
+              catalog_name: string;
+              column_name: string;
+              schema_name: string;
+              table_name: string;
+            };
+            Returns: string;
+          }
         | {
             Args: {
               column_name: string;
@@ -460,19 +497,8 @@ export type Database = {
             };
             Returns: string;
           }
-        | { Args: { column_name: string; table_name: string }; Returns: string }
-        | {
-            Args: {
-              catalog_name: string;
-              column_name: string;
-              schema_name: string;
-              table_name: string;
-            };
-            Returns: string;
-          };
+        | { Args: { column_name: string; table_name: string }; Returns: string };
       dropgeometrytable:
-        | { Args: { schema_name: string; table_name: string }; Returns: string }
-        | { Args: { table_name: string }; Returns: string }
         | {
             Args: {
               catalog_name: string;
@@ -480,7 +506,9 @@ export type Database = {
               table_name: string;
             };
             Returns: string;
-          };
+          }
+        | { Args: { schema_name: string; table_name: string }; Returns: string }
+        | { Args: { table_name: string }; Returns: string };
       enablelongtransactions: { Args: never; Returns: string };
       equals: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean };
       geometry: { Args: { '': string }; Returns: unknown };
@@ -584,8 +612,8 @@ export type Database = {
       gettransactionid: { Args: never; Returns: unknown };
       longtransactionsenabled: { Args: never; Returns: boolean };
       populate_geometry_columns:
-        | { Args: { use_typmod?: boolean }; Returns: string }
-        | { Args: { tbl_oid: unknown; use_typmod?: boolean }; Returns: number };
+        | { Args: { tbl_oid: unknown; use_typmod?: boolean }; Returns: number }
+        | { Args: { use_typmod?: boolean }; Returns: string };
       postgis_constraint_dims: {
         Args: { geomcolumn: string; geomschema: string; geomtable: string };
         Returns: number;
@@ -623,6 +651,7 @@ export type Database = {
       };
       postgis_version: { Args: never; Returns: string };
       postgis_wagyu_version: { Args: never; Returns: string };
+      rpc_ban_user: { Args: { target_user: string }; Returns: undefined };
       st_3dclosestpoint: {
         Args: { geom1: unknown; geom2: unknown };
         Returns: unknown;
@@ -671,6 +700,14 @@ export type Database = {
       st_asewkt: { Args: { '': string }; Returns: string };
       st_asgeojson:
         | {
+            Args: { geog: unknown; maxdecimaldigits?: number; options?: number };
+            Returns: string;
+          }
+        | {
+            Args: { geom: unknown; maxdecimaldigits?: number; options?: number };
+            Returns: string;
+          }
+        | {
             Args: {
               geom_column?: string;
               maxdecimaldigits?: number;
@@ -679,18 +716,32 @@ export type Database = {
             };
             Returns: string;
           }
-        | {
-            Args: { geom: unknown; maxdecimaldigits?: number; options?: number };
-            Returns: string;
-          }
-        | {
-            Args: { geog: unknown; maxdecimaldigits?: number; options?: number };
-            Returns: string;
-          }
         | { Args: { '': string }; Returns: string };
       st_asgml:
         | {
+            Args: {
+              geog: unknown;
+              id?: string;
+              maxdecimaldigits?: number;
+              nprefix?: string;
+              options?: number;
+            };
+            Returns: string;
+          }
+        | {
             Args: { geom: unknown; maxdecimaldigits?: number; options?: number };
+            Returns: string;
+          }
+        | { Args: { '': string }; Returns: string }
+        | {
+            Args: {
+              geog: unknown;
+              id?: string;
+              maxdecimaldigits?: number;
+              nprefix?: string;
+              options?: number;
+              version: number;
+            };
             Returns: string;
           }
         | {
@@ -703,36 +754,14 @@ export type Database = {
               version: number;
             };
             Returns: string;
-          }
-        | {
-            Args: {
-              geog: unknown;
-              id?: string;
-              maxdecimaldigits?: number;
-              nprefix?: string;
-              options?: number;
-              version: number;
-            };
-            Returns: string;
-          }
-        | {
-            Args: {
-              geog: unknown;
-              id?: string;
-              maxdecimaldigits?: number;
-              nprefix?: string;
-              options?: number;
-            };
-            Returns: string;
-          }
-        | { Args: { '': string }; Returns: string };
+          };
       st_askml:
         | {
-            Args: { geom: unknown; maxdecimaldigits?: number; nprefix?: string };
+            Args: { geog: unknown; maxdecimaldigits?: number; nprefix?: string };
             Returns: string;
           }
         | {
-            Args: { geog: unknown; maxdecimaldigits?: number; nprefix?: string };
+            Args: { geom: unknown; maxdecimaldigits?: number; nprefix?: string };
             Returns: string;
           }
         | { Args: { '': string }; Returns: string };
@@ -753,11 +782,11 @@ export type Database = {
       };
       st_assvg:
         | {
-            Args: { geom: unknown; maxdecimaldigits?: number; rel?: number };
+            Args: { geog: unknown; maxdecimaldigits?: number; rel?: number };
             Returns: string;
           }
         | {
-            Args: { geog: unknown; maxdecimaldigits?: number; rel?: number };
+            Args: { geom: unknown; maxdecimaldigits?: number; rel?: number };
             Returns: string;
           }
         | { Args: { '': string }; Returns: string };
@@ -765,8 +794,7 @@ export type Database = {
       st_astwkb:
         | {
             Args: {
-              geom: unknown[];
-              ids: number[];
+              geom: unknown;
               prec?: number;
               prec_m?: number;
               prec_z?: number;
@@ -777,7 +805,8 @@ export type Database = {
           }
         | {
             Args: {
-              geom: unknown;
+              geom: unknown[];
+              ids: number[];
               prec?: number;
               prec_m?: number;
               prec_z?: number;
@@ -791,8 +820,8 @@ export type Database = {
         Returns: string;
       };
       st_azimuth:
-        | { Args: { geom1: unknown; geom2: unknown }; Returns: number }
-        | { Args: { geog1: unknown; geog2: unknown }; Returns: number };
+        | { Args: { geog1: unknown; geog2: unknown }; Returns: number }
+        | { Args: { geom1: unknown; geom2: unknown }; Returns: number };
       st_boundingdiagonal: {
         Args: { fits?: boolean; geom: unknown };
         Returns: unknown;
@@ -857,11 +886,11 @@ export type Database = {
         Returns: boolean;
       };
       st_distance:
-        | { Args: { geom1: unknown; geom2: unknown }; Returns: number }
         | {
             Args: { geog1: unknown; geog2: unknown; use_spheroid?: boolean };
             Returns: number;
-          };
+          }
+        | { Args: { geom1: unknown; geom2: unknown }; Returns: number };
       st_distancesphere:
         | { Args: { geom1: unknown; geom2: unknown }; Returns: number }
         | {
@@ -883,6 +912,11 @@ export type Database = {
       };
       st_equals: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean };
       st_expand:
+        | { Args: { box: unknown; dx: number; dy: number }; Returns: unknown }
+        | {
+            Args: { box: unknown; dx: number; dy: number; dz?: number };
+            Returns: unknown;
+          }
         | {
             Args: {
               dm?: number;
@@ -892,12 +926,7 @@ export type Database = {
               geom: unknown;
             };
             Returns: unknown;
-          }
-        | {
-            Args: { box: unknown; dx: number; dy: number; dz?: number };
-            Returns: unknown;
-          }
-        | { Args: { box: unknown; dx: number; dy: number }; Returns: unknown };
+          };
       st_force3d: { Args: { geom: unknown; zvalue?: number }; Returns: unknown };
       st_force3dm: {
         Args: { geom: unknown; mvalue?: number };
@@ -920,8 +949,8 @@ export type Database = {
       st_geogfromtext: { Args: { '': string }; Returns: unknown };
       st_geographyfromtext: { Args: { '': string }; Returns: unknown };
       st_geohash:
-        | { Args: { geom: unknown; maxchars?: number }; Returns: string }
-        | { Args: { geog: unknown; maxchars?: number }; Returns: string };
+        | { Args: { geog: unknown; maxchars?: number }; Returns: string }
+        | { Args: { geom: unknown; maxchars?: number }; Returns: string };
       st_geomcollfromtext: { Args: { '': string }; Returns: unknown };
       st_geometricmedian: {
         Args: {
@@ -965,8 +994,8 @@ export type Database = {
         Returns: unknown;
       };
       st_intersects:
-        | { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
-        | { Args: { geog1: unknown; geog2: unknown }; Returns: boolean };
+        | { Args: { geog1: unknown; geog2: unknown }; Returns: boolean }
+        | { Args: { geom1: unknown; geom2: unknown }; Returns: boolean };
       st_isvaliddetail: {
         Args: { flags?: number; geom: unknown };
         Returns: Database['public']['CompositeTypes']['valid_detail'];
@@ -1119,8 +1148,8 @@ export type Database = {
         Returns: unknown;
       };
       st_setsrid:
-        | { Args: { geom: unknown; srid: number }; Returns: unknown }
-        | { Args: { geog: unknown; srid: number }; Returns: unknown };
+        | { Args: { geog: unknown; srid: number }; Returns: unknown }
+        | { Args: { geom: unknown; srid: number }; Returns: unknown };
       st_sharedpaths: {
         Args: { geom1: unknown; geom2: unknown };
         Returns: unknown;
@@ -1143,8 +1172,8 @@ export type Database = {
         Returns: Record<string, unknown>[];
       };
       st_srid:
-        | { Args: { geom: unknown }; Returns: number }
-        | { Args: { geog: unknown }; Returns: number };
+        | { Args: { geog: unknown }; Returns: number }
+        | { Args: { geom: unknown }; Returns: number };
       st_subdivide: {
         Args: { geom: unknown; gridsize?: number; maxvertices?: number };
         Returns: unknown[];
@@ -1173,22 +1202,22 @@ export type Database = {
       };
       st_touches: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean };
       st_transform:
-        | { Args: { geom: unknown; to_proj: string }; Returns: unknown }
+        | {
+            Args: { from_proj: string; geom: unknown; to_proj: string };
+            Returns: unknown;
+          }
         | {
             Args: { from_proj: string; geom: unknown; to_srid: number };
             Returns: unknown;
           }
-        | {
-            Args: { from_proj: string; geom: unknown; to_proj: string };
-            Returns: unknown;
-          };
+        | { Args: { geom: unknown; to_proj: string }; Returns: unknown };
       st_triangulatepolygon: { Args: { g1: unknown }; Returns: unknown };
       st_union:
+        | { Args: { geom1: unknown; geom2: unknown }; Returns: unknown }
         | {
             Args: { geom1: unknown; geom2: unknown; gridsize: number };
             Returns: unknown;
-          }
-        | { Args: { geom1: unknown; geom2: unknown }; Returns: unknown };
+          };
       st_voronoilines: {
         Args: { extend_to?: unknown; g1: unknown; tolerance?: number };
         Returns: unknown;
@@ -1229,6 +1258,472 @@ export type Database = {
         reason: string | null;
         location: unknown;
       };
+    };
+  };
+  storage: {
+    Tables: {
+      buckets: {
+        Row: {
+          allowed_mime_types: string[] | null;
+          avif_autodetection: boolean | null;
+          created_at: string | null;
+          file_size_limit: number | null;
+          id: string;
+          name: string;
+          owner: string | null;
+          owner_id: string | null;
+          public: boolean | null;
+          type: Database['storage']['Enums']['buckettype'];
+          updated_at: string | null;
+        };
+        Insert: {
+          allowed_mime_types?: string[] | null;
+          avif_autodetection?: boolean | null;
+          created_at?: string | null;
+          file_size_limit?: number | null;
+          id: string;
+          name: string;
+          owner?: string | null;
+          owner_id?: string | null;
+          public?: boolean | null;
+          type?: Database['storage']['Enums']['buckettype'];
+          updated_at?: string | null;
+        };
+        Update: {
+          allowed_mime_types?: string[] | null;
+          avif_autodetection?: boolean | null;
+          created_at?: string | null;
+          file_size_limit?: number | null;
+          id?: string;
+          name?: string;
+          owner?: string | null;
+          owner_id?: string | null;
+          public?: boolean | null;
+          type?: Database['storage']['Enums']['buckettype'];
+          updated_at?: string | null;
+        };
+        Relationships: [];
+      };
+      buckets_analytics: {
+        Row: {
+          created_at: string;
+          deleted_at: string | null;
+          format: string;
+          id: string;
+          name: string;
+          type: Database['storage']['Enums']['buckettype'];
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          deleted_at?: string | null;
+          format?: string;
+          id?: string;
+          name: string;
+          type?: Database['storage']['Enums']['buckettype'];
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          deleted_at?: string | null;
+          format?: string;
+          id?: string;
+          name?: string;
+          type?: Database['storage']['Enums']['buckettype'];
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      buckets_vectors: {
+        Row: {
+          created_at: string;
+          id: string;
+          type: Database['storage']['Enums']['buckettype'];
+          updated_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          id: string;
+          type?: Database['storage']['Enums']['buckettype'];
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          type?: Database['storage']['Enums']['buckettype'];
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      migrations: {
+        Row: {
+          executed_at: string | null;
+          hash: string;
+          id: number;
+          name: string;
+        };
+        Insert: {
+          executed_at?: string | null;
+          hash: string;
+          id: number;
+          name: string;
+        };
+        Update: {
+          executed_at?: string | null;
+          hash?: string;
+          id?: number;
+          name?: string;
+        };
+        Relationships: [];
+      };
+      objects: {
+        Row: {
+          bucket_id: string | null;
+          created_at: string | null;
+          id: string;
+          last_accessed_at: string | null;
+          metadata: Json | null;
+          name: string | null;
+          owner: string | null;
+          owner_id: string | null;
+          path_tokens: string[] | null;
+          updated_at: string | null;
+          user_metadata: Json | null;
+          version: string | null;
+        };
+        Insert: {
+          bucket_id?: string | null;
+          created_at?: string | null;
+          id?: string;
+          last_accessed_at?: string | null;
+          metadata?: Json | null;
+          name?: string | null;
+          owner?: string | null;
+          owner_id?: string | null;
+          path_tokens?: string[] | null;
+          updated_at?: string | null;
+          user_metadata?: Json | null;
+          version?: string | null;
+        };
+        Update: {
+          bucket_id?: string | null;
+          created_at?: string | null;
+          id?: string;
+          last_accessed_at?: string | null;
+          metadata?: Json | null;
+          name?: string | null;
+          owner?: string | null;
+          owner_id?: string | null;
+          path_tokens?: string[] | null;
+          updated_at?: string | null;
+          user_metadata?: Json | null;
+          version?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'objects_bucketId_fkey';
+            columns: ['bucket_id'];
+            isOneToOne: false;
+            referencedRelation: 'buckets';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      s3_multipart_uploads: {
+        Row: {
+          bucket_id: string;
+          created_at: string;
+          id: string;
+          in_progress_size: number;
+          key: string;
+          owner_id: string | null;
+          upload_signature: string;
+          user_metadata: Json | null;
+          version: string;
+        };
+        Insert: {
+          bucket_id: string;
+          created_at?: string;
+          id: string;
+          in_progress_size?: number;
+          key: string;
+          owner_id?: string | null;
+          upload_signature: string;
+          user_metadata?: Json | null;
+          version: string;
+        };
+        Update: {
+          bucket_id?: string;
+          created_at?: string;
+          id?: string;
+          in_progress_size?: number;
+          key?: string;
+          owner_id?: string | null;
+          upload_signature?: string;
+          user_metadata?: Json | null;
+          version?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 's3_multipart_uploads_bucket_id_fkey';
+            columns: ['bucket_id'];
+            isOneToOne: false;
+            referencedRelation: 'buckets';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      s3_multipart_uploads_parts: {
+        Row: {
+          bucket_id: string;
+          created_at: string;
+          etag: string;
+          id: string;
+          key: string;
+          owner_id: string | null;
+          part_number: number;
+          size: number;
+          upload_id: string;
+          version: string;
+        };
+        Insert: {
+          bucket_id: string;
+          created_at?: string;
+          etag: string;
+          id?: string;
+          key: string;
+          owner_id?: string | null;
+          part_number: number;
+          size?: number;
+          upload_id: string;
+          version: string;
+        };
+        Update: {
+          bucket_id?: string;
+          created_at?: string;
+          etag?: string;
+          id?: string;
+          key?: string;
+          owner_id?: string | null;
+          part_number?: number;
+          size?: number;
+          upload_id?: string;
+          version?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 's3_multipart_uploads_parts_bucket_id_fkey';
+            columns: ['bucket_id'];
+            isOneToOne: false;
+            referencedRelation: 'buckets';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 's3_multipart_uploads_parts_upload_id_fkey';
+            columns: ['upload_id'];
+            isOneToOne: false;
+            referencedRelation: 's3_multipart_uploads';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      vector_indexes: {
+        Row: {
+          bucket_id: string;
+          created_at: string;
+          data_type: string;
+          dimension: number;
+          distance_metric: string;
+          id: string;
+          metadata_configuration: Json | null;
+          name: string;
+          updated_at: string;
+        };
+        Insert: {
+          bucket_id: string;
+          created_at?: string;
+          data_type: string;
+          dimension: number;
+          distance_metric: string;
+          id?: string;
+          metadata_configuration?: Json | null;
+          name: string;
+          updated_at?: string;
+        };
+        Update: {
+          bucket_id?: string;
+          created_at?: string;
+          data_type?: string;
+          dimension?: number;
+          distance_metric?: string;
+          id?: string;
+          metadata_configuration?: Json | null;
+          name?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'vector_indexes_bucket_id_fkey';
+            columns: ['bucket_id'];
+            isOneToOne: false;
+            referencedRelation: 'buckets_vectors';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+    };
+    Views: {
+      [_ in never]: never;
+    };
+    Functions: {
+      can_insert_object: {
+        Args: { bucketid: string; metadata: Json; name: string; owner: string };
+        Returns: undefined;
+      };
+      delete_leaf_prefixes: {
+        Args: { bucket_ids: string[]; names: string[] };
+        Returns: undefined;
+      };
+      extension: { Args: { name: string }; Returns: string };
+      filename: { Args: { name: string }; Returns: string };
+      foldername: { Args: { name: string }; Returns: string[] };
+      get_common_prefix: {
+        Args: { p_delimiter: string; p_key: string; p_prefix: string };
+        Returns: string;
+      };
+      get_level: { Args: { name: string }; Returns: number };
+      get_prefix: { Args: { name: string }; Returns: string };
+      get_prefixes: { Args: { name: string }; Returns: string[] };
+      get_size_by_bucket: {
+        Args: never;
+        Returns: {
+          bucket_id: string;
+          size: number;
+        }[];
+      };
+      list_multipart_uploads_with_delimiter: {
+        Args: {
+          bucket_id: string;
+          delimiter_param: string;
+          max_keys?: number;
+          next_key_token?: string;
+          next_upload_token?: string;
+          prefix_param: string;
+        };
+        Returns: {
+          created_at: string;
+          id: string;
+          key: string;
+        }[];
+      };
+      list_objects_with_delimiter: {
+        Args: {
+          _bucket_id: string;
+          delimiter_param: string;
+          max_keys?: number;
+          next_token?: string;
+          prefix_param: string;
+          sort_order?: string;
+          start_after?: string;
+        };
+        Returns: {
+          created_at: string;
+          id: string;
+          last_accessed_at: string;
+          metadata: Json;
+          name: string;
+          updated_at: string;
+        }[];
+      };
+      operation: { Args: never; Returns: string };
+      search: {
+        Args: {
+          bucketname: string;
+          levels?: number;
+          limits?: number;
+          offsets?: number;
+          prefix: string;
+          search?: string;
+          sortcolumn?: string;
+          sortorder?: string;
+        };
+        Returns: {
+          created_at: string;
+          id: string;
+          last_accessed_at: string;
+          metadata: Json;
+          name: string;
+          updated_at: string;
+        }[];
+      };
+      search_by_timestamp: {
+        Args: {
+          p_bucket_id: string;
+          p_level: number;
+          p_limit: number;
+          p_prefix: string;
+          p_sort_column: string;
+          p_sort_column_after: string;
+          p_sort_order: string;
+          p_start_after: string;
+        };
+        Returns: {
+          created_at: string;
+          id: string;
+          key: string;
+          last_accessed_at: string;
+          metadata: Json;
+          name: string;
+          updated_at: string;
+        }[];
+      };
+      search_legacy_v1: {
+        Args: {
+          bucketname: string;
+          levels?: number;
+          limits?: number;
+          offsets?: number;
+          prefix: string;
+          search?: string;
+          sortcolumn?: string;
+          sortorder?: string;
+        };
+        Returns: {
+          created_at: string;
+          id: string;
+          last_accessed_at: string;
+          metadata: Json;
+          name: string;
+          updated_at: string;
+        }[];
+      };
+      search_v2: {
+        Args: {
+          bucket_name: string;
+          levels?: number;
+          limits?: number;
+          prefix: string;
+          sort_column?: string;
+          sort_column_after?: string;
+          sort_order?: string;
+          start_after?: string;
+        };
+        Returns: {
+          created_at: string;
+          id: string;
+          key: string;
+          last_accessed_at: string;
+          metadata: Json;
+          name: string;
+          updated_at: string;
+        }[];
+      };
+    };
+    Enums: {
+      buckettype: 'STANDARD' | 'ANALYTICS' | 'VECTOR';
+    };
+    CompositeTypes: {
+      [_ in never]: never;
     };
   };
 };
@@ -1349,7 +1844,15 @@ export type CompositeTypes<
     : never;
 
 export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
   public: {
     Enums: {},
+  },
+  storage: {
+    Enums: {
+      buckettype: ['STANDARD', 'ANALYTICS', 'VECTOR'],
+    },
   },
 } as const;

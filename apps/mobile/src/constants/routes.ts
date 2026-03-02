@@ -11,7 +11,7 @@ export const ROUTES = {
   review: '/review' as const,
   drafts: '/drafts' as const,
   projects: '/projects' as const,
-};
+} as const;
 
 export type RouteKey = keyof typeof ROUTES;
 export type RoutePath = (typeof ROUTES)[RouteKey];
