@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, PropsWithChildren } from 'r
 import type { Observation } from '../components/ObservationCard';
 import { getObservationsByTripId } from '../database/ObservationManager';
 import { SyncStatus } from '../database/SyncStatus';
-import { getTripById, getTripsBySyncStatus, getTripsByUserId, updateTripById } from '../database/TripManager';
+import { getTripsBySyncStatus, updateTripById } from '../database/TripManager';
 import { syncTrip } from '../database/SyncManager';
 
 export interface JourneyDraft {
@@ -23,12 +23,9 @@ interface DraftJourneysContextValue {
 }
 
 async function mapTripDataToJourneyDraftInterface(tripId: string): Promise<JourneyDraft> {
-  // Access the trip data
-  const tripData = await getTripById(tripId);
-
   // Fetch observations for the trip
   const observationRows = await getObservationsByTripId(tripId);
-  
+
   const draftObservations: Observation[] = observationRows.map((row) => ({
     id: row.id,
     time: new Date(row.created_at).toLocaleString(),
@@ -101,10 +98,8 @@ export const DraftJourneysProvider: React.FC<PropsWithChildren> = ({ children })
     syncTrip(draft.id);
 
     // Remove the draft from the memory draft list
-    setDrafts((prev) =>
-      prev.filter((d) => d.id !== draft.id)
-    );
-  }
+    setDrafts((prev) => prev.filter((d) => d.id !== draft.id));
+  };
 
   const loadPendingDrafts = async () => {
     const draftedTrips = await getTripsBySyncStatus(SyncStatus.DRAFTED);
@@ -118,7 +113,7 @@ export const DraftJourneysProvider: React.FC<PropsWithChildren> = ({ children })
           setDrafts((prev) => [...prev, mappedDraft]);
         }
       }
-    };
+    }
   };
 
   const value: DraftJourneysContextValue = {
@@ -127,7 +122,7 @@ export const DraftJourneysProvider: React.FC<PropsWithChildren> = ({ children })
     getDraftByTripId,
     markObservationHasMedia,
     submitDraft,
-    loadPendingDrafts
+    loadPendingDrafts,
   };
 
   return <DraftJourneysContext.Provider value={value}>{children}</DraftJourneysContext.Provider>;

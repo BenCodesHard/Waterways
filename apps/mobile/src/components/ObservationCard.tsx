@@ -5,6 +5,7 @@ import locationIcon from '../assets/icons/location-pin.png';
 import editIcon from '../assets/icons/edit.png';
 import mediaIcon from '../assets/icons/media_attached_icon.png';
 import { SyncStatus } from '../database/SyncStatus';
+import { CATEGORIES } from '../services/ObservationClassifier';
 
 export type ObservationStatus = SyncStatus;
 
@@ -31,20 +32,10 @@ const ObservationCard: React.FC<ObservationCardProps> = ({ observation, onEdit }
   const { time, location, description, tags, status } = observation;
 
   function getCategoryColor(cat: string): string {
-    switch (cat) {
-      case 'Infrastructure':
-        return '#3B82F6'; // blue
-      case 'Environmental':
-        return '#10B981'; // green
-      case 'Wildlife':
-        return '#F59E0B'; // amber
-      case 'Hazards':
-        return '#EF4444'; // red
-      case 'General':
-        return '#9CA3AF'; // gray
-      default:
-        return '#6B7280'; // neutral gray (Unclassified)
-    }
+    const category = Object.entries(CATEGORIES).find(
+      ([key]) => key.toLowerCase() === cat.toLowerCase()
+    );
+    return category ? category[1].color : '#6B7280'; // default to gray if not found
   }
 
   return (
@@ -64,7 +55,9 @@ const ObservationCard: React.FC<ObservationCardProps> = ({ observation, onEdit }
 
         <View style={styles.headerRight}>
           {status && (
-            <View style={[styles.statusBadge, status === SyncStatus.PENDING && styles.statusOffline]}>
+            <View
+              style={[styles.statusBadge, status === SyncStatus.PENDING && styles.statusOffline]}
+            >
               <Text style={styles.statusText}>{status}</Text>
             </View>
           )}
