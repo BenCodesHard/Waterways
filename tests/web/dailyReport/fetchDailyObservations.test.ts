@@ -133,7 +133,7 @@ describe('fetchDailyObservations', () => {
 
     const result = await fetchDailyObservations();
 
-    expect(result[0].observerName).toBe('anonymous@example.com');
+    expect(result[0].observerName).toBe('Unknown Observer');
   });
 
   it('should handle missing user entirely', async () => {

@@ -68,65 +68,89 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     });
 
+    // Handle page visibility change to refresh user data when tab comes back into focus
+    const handleVisibilityChange = async () => {
+      if (document.visibilityState === 'visible') {
+        try {
+          const {
+            data: { session },
+          } = await supabase.auth.getSession();
+          if (session?.user) {
+            await updateUserFromSupabase(session.user);
+          }
+        } catch (error) {
+          console.error('Error refreshing user data on page focus:', error);
+        }
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
     return () => {
       subscription.unsubscribe();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, []);
 
   const updateUserFromSupabase = async (supabaseUser: SupabaseUser) => {
     console.log('updateUserFromSupabase called with', supabaseUser);
-    // Try to read the user's role from `public.users` with a short timeout.
-    // If the lookup fails or times out, fall back to defaults.
-    let role: string | null = null;
-    let status: string | null = null;
-    try {
-      const rolePromise = supabase.from('users').select('role, status').eq('id', supabaseUser.id);
-      const timeout = new Promise((_, reject) =>
-        setTimeout(() => reject(new Error('role/status fetch timeout')), 3000)
-      );
-      const res: any = await Promise.race([rolePromise, timeout]);
-      const currentUser = res?.data?.[0];
-      if (currentUser) {
-        if (typeof currentUser.role === 'string') role = currentUser.role;
-        if (typeof currentUser.status === 'string') status = currentUser.status;
-      }
-    } catch (err: any) {
-      // Don't block sign-in on role lookup failures.
-      console.warn('Could not read user role/status:', err?.message ?? err);
-    }
-    console.log('role lookup finished, role/status =', role, status);
 
-    // If the user is banned in the DB, immediately sign them out and don't set the user.
-    if (status === 'banned') {
-      console.log('User is banned, signing out...');
-      try {
-        await supabase.auth.signOut();
-      } catch (e) {
-        console.warn('Error signing out banned user:', e);
-      }
-      setUser(null);
-      throw new Error('Account banned');
-    }
-
-    const isAdmin = role === 'admin';
     const userId = supabaseUser.id;
 
+    // Set user immediately with default values (not admin) to avoid blocking the UI
     setUser({
       id: userId,
       name: supabaseUser.user_metadata?.name || supabaseUser.email?.split('@')[0] || 'User',
       email: supabaseUser.email || '',
-      isAdmin,
-      role,
+      isAdmin: false, // Default to false, will update when role query completes
+      role: null,
       projects: [],
     });
 
+    // Fetch role/status in the background without blocking
+    const fetchRoleAndStatus = async () => {
+      try {
+        const res: any = await supabase.from('users').select('role, status').eq('id', userId);
+        const currentUser = res?.data?.[0];
+
+        if (!currentUser) {
+          console.log('No user record found in database');
+          return;
+        }
+
+        const role = typeof currentUser.role === 'string' ? currentUser.role : null;
+        const status = typeof currentUser.status === 'string' ? currentUser.status : null;
+
+        console.log('role lookup finished, role/status =', role, status);
+
+        // If the user is banned in the DB, immediately sign them out
+        if (status === 'banned') {
+          console.log('User is banned, signing out...');
+          try {
+            await supabase.auth.signOut();
+          } catch (e) {
+            console.warn('Error signing out banned user:', e);
+          }
+          setUser(null);
+          return;
+        }
+
+        const isAdmin = role === 'admin';
+
+        // Update user with the fetched role
+        setUser((prev) => (prev && prev.id === userId ? { ...prev, isAdmin, role } : prev));
+      } catch (err: any) {
+        console.warn('Could not read user role/status:', err?.message ?? err);
+        // Don't block on role lookup failures - user remains logged in
+      }
+    };
+
+    void fetchRoleAndStatus();
+
+    // Load projects in the background
     const loadProjects = async () => {
       try {
-        const projectsPromise = getUserProjects(userId);
-        const timeout = new Promise((_, reject) =>
-          setTimeout(() => reject(new Error('projects fetch timeout')), 3000)
-        );
-        const res: any = await Promise.race([projectsPromise, timeout]);
+        const res: any = await getUserProjects(userId);
         const projects = (res?.data || []).map((p: { name: string }) => p.name);
         setUser((prev) => (prev && prev.id === userId ? { ...prev, projects } : prev));
       } catch (err) {

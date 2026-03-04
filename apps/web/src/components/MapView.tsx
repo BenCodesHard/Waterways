@@ -129,21 +129,51 @@ export function MapView({ observations, onObservationClick }: MapViewProps) {
           </div>
 
           <div className="p-2 space-y-2 overflow-y-auto max-h-[400px]">
-            {selectedCluster.observations.map((obs) => (
-              <button
-                key={obs.id}
-                onClick={() => {
-                  setClickedObservationId(obs.id);
-                  setSelectedCluster(null);
-                  onObservationClick(obs);
-                }}
-                className="w-full text-left p-3 rounded-md bg-gray-50 hover:bg-gray-100 transition-colors"
-              >
-                <p className="text-neutral-950 font-medium mb-1">Observation #{obs.id}</p>
-                <p className="text-sm text-gray-600">Type: {obs.type}</p>
-                <p className="text-sm text-gray-600">Date: {obs.date}</p>
-              </button>
-            ))}
+            {selectedCluster.observations.map((obs) => {
+              // Format date as MM/DD/YYYY
+              const dateObj = new Date(obs.date);
+              const formattedDate = `${dateObj.getMonth() + 1}/${dateObj.getDate()}/${dateObj.getFullYear()}`;
+
+              // Calculate observation number within the project
+              let observationNumber = null;
+              if (obs.projectName && obs.projectName.toLowerCase() !== 'untitled project') {
+                // Get all observations from the same project, sorted by date
+                const projectObservations = observations
+                  .filter((o) => o.projectName === obs.projectName)
+                  .sort(
+                    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+                  );
+
+                // Find the index of this observation in the project
+                observationNumber = projectObservations.findIndex((o) => o.id === obs.id) + 1;
+              }
+
+              return (
+                <button
+                  key={obs.id}
+                  onClick={() => {
+                    setClickedObservationId(obs.id);
+                    setSelectedCluster(null);
+                    onObservationClick(obs);
+                  }}
+                  className="w-full text-left p-3 rounded-md bg-gray-50 hover:bg-gray-100 transition-colors"
+                >
+                  {obs.projectName &&
+                  obs.projectName.toLowerCase() !== 'untitled project' &&
+                  observationNumber ? (
+                    <>
+                      <p className="text-neutral-950 font-medium mb-1">
+                        {obs.projectName} #{observationNumber}
+                      </p>
+                      <p className="text-sm text-gray-600">{obs.type}</p>
+                    </>
+                  ) : (
+                    <p className="text-neutral-950 font-medium mb-1">{obs.type}</p>
+                  )}
+                  <p className="text-sm text-gray-600">Date: {formattedDate}</p>
+                </button>
+              );
+            })}
           </div>
         </div>
       )}

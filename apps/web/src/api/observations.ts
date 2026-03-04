@@ -122,7 +122,7 @@ export async function fetchObservations(): Promise<Observation[]> {
     const projectName = r.trips?.projects?.name ?? 'Untitled Project';
 
     const observerName = r.users
-      ? `${r.users.first_name ?? ''} ${r.users.last_name ?? ''}`.trim() || r.users.email
+      ? `${r.users.first_name ?? ''} ${r.users.last_name ?? ''}`.trim() || 'Unknown Observer'
       : 'Unknown Observer';
 
     const createdRaw = r.created_at ?? '';
@@ -228,7 +228,7 @@ export async function fetchDailyObservations(): Promise<Observation[]> {
     const projectName = r.trips?.projects?.name ?? 'Untitled Project';
 
     const observerName = r.users
-      ? `${r.users.first_name ?? ''} ${r.users.last_name ?? ''}`.trim() || r.users.email
+      ? `${r.users.first_name ?? ''} ${r.users.last_name ?? ''}`.trim() || 'Unknown Observer'
       : 'Unknown Observer';
 
     const createdRaw = r.created_at ?? '';
