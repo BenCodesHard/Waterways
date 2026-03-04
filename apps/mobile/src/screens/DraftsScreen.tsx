@@ -14,7 +14,7 @@ const DraftsScreen: React.FC = () => {
 
   useEffect(() => {
     loadPendingDrafts();
-  }, []);
+  }, [loadPendingDrafts]);
 
   return (
     <SafeAreaView style={styles.root}>
