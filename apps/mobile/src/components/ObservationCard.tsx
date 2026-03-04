@@ -13,7 +13,8 @@ import {
   Share,
   Platform,
   ScrollView,
-  Dimensions,
+  //Dimensions,
+  ShareContent,
 } from 'react-native';
 import TagPill from './TagPill';
 import locationIcon from '../assets/icons/location-pin.png';
@@ -64,15 +65,11 @@ async function openVideoExternally(path: string) {
     // ignore and fall back
   }
 
-  // 2) Fallback: Share sheet (built-in)
+  // 2) Fallback: Share sheet (built-in, no installs)
   try {
-    await Share.share(
-      Platform.select({
-        ios: { url: uri },
-        android: { message: uri },
-        default: { message: uri },
-      }) as any
-    );
+    const content: ShareContent = Platform.OS === 'ios' ? { url: uri } : { message: uri };
+
+    await Share.share(content);
   } catch (e) {
     console.warn('[ObservationCard] Failed to open video externally', e);
     Alert.alert(
@@ -83,7 +80,7 @@ async function openVideoExternally(path: string) {
 }
 
 const ZoomableImageIOS: React.FC<{ uri: string }> = ({ uri }) => {
-  const { width, height } = Dimensions.get('window');
+  //const { width, height } = Dimensions.get('window');
 
   // iOS-only native zoom support
   if (Platform.OS !== 'ios') {
@@ -406,9 +403,9 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   zoomScrollContent: {
-  flexGrow: 1,
-  justifyContent: 'center',
-  alignItems: 'center',
+    flexGrow: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   zoomImageIOS: {
     width: '100%',

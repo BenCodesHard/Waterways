@@ -82,7 +82,7 @@ export const DraftJourneysProvider: React.FC<PropsWithChildren> = ({ children })
     const draftObservations: Observation[] = await Promise.all(
       rows.map(async (row) => {
         const entry = mediaObservationMap.get(row.id);
-        
+
         // Fetch media file path from database if local_media_id exists
         let mediaFilePath: string | null = null;
         if (row.local_media_id) {

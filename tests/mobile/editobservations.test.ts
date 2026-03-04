@@ -524,7 +524,7 @@ describe('ObservationCard - mediaType icon selection', () => {
   // 33. Video icon selected when mediaType = video
   // ------------------------------------------------------
   test('Video icon is selected when hasMedia=true and mediaType=video', () => {
-    const obs = makeObservation({ hasMedia: true, mediaType: 'video' as any });
+    const obs = makeObservation({ hasMedia: true, mediaType: 'video' });
     expect(iconType(obs)).toBe('video');
   });
 
@@ -532,7 +532,7 @@ describe('ObservationCard - mediaType icon selection', () => {
   // 34. Photo icon selected when mediaType = photo
   // ------------------------------------------------------
   test('Photo icon is selected when hasMedia=true and mediaType=photo', () => {
-    const obs = makeObservation({ hasMedia: true, mediaType: 'photo' as any });
+    const obs = makeObservation({ hasMedia: true, mediaType: 'photo' });
     expect(iconType(obs)).toBe('photo');
   });
 
@@ -540,7 +540,7 @@ describe('ObservationCard - mediaType icon selection', () => {
   // 35. Defaults to photo icon when mediaType is null/undefined
   // ------------------------------------------------------
   test('Defaults to photo icon when hasMedia=true and mediaType is null', () => {
-    const obs = makeObservation({ hasMedia: true, mediaType: null as any });
+    const obs = makeObservation({ hasMedia: true, mediaType: null });
     expect(iconType(obs)).toBe('photo');
   });
 
@@ -548,7 +548,7 @@ describe('ObservationCard - mediaType icon selection', () => {
   // 36. No icon selected when hasMedia=false (even if mediaType is video)
   // ------------------------------------------------------
   test('No media icon is selected when hasMedia=false', () => {
-    const obs = makeObservation({ hasMedia: false, mediaType: 'video' as any });
+    const obs = makeObservation({ hasMedia: false, mediaType: 'video' });
     expect(iconType(obs)).toBe('none');
   });
 });
@@ -587,13 +587,13 @@ describe('ObservationCard - view media button + behavior', () => {
   test('View button is shown only when hasMedia=true and mediaFilePath exists', () => {
     const a = makeObservation({
       hasMedia: true,
-      mediaType: 'photo' as any,
-      mediaFilePath: null as any,
+      mediaType: 'photo',
+      mediaFilePath: null,
     });
     const b = makeObservation({
       hasMedia: true,
-      mediaType: 'photo' as any,
-      mediaFilePath: 'file:///tmp/photo.jpg' as any,
+      mediaType: 'photo',
+      mediaFilePath: 'file:///tmp/photo.jpg',
     });
 
     expect(hasValidMedia(a)).toBe(false);
@@ -606,8 +606,8 @@ describe('ObservationCard - view media button + behavior', () => {
   test('View button label is "View Photo" when mediaType=photo', () => {
     const obs = makeObservation({
       hasMedia: true,
-      mediaType: 'photo' as any,
-      mediaFilePath: 'file:///tmp/photo.jpg' as any,
+      mediaType: 'photo',
+      mediaFilePath: 'file:///tmp/photo.jpg',
     });
     expect(viewLabel(obs)).toBe('View Photo');
   });
@@ -618,8 +618,8 @@ describe('ObservationCard - view media button + behavior', () => {
   test('View button label is "View Video" when mediaType=video', () => {
     const obs = makeObservation({
       hasMedia: true,
-      mediaType: 'video' as any,
-      mediaFilePath: 'file:///tmp/video.mp4' as any,
+      mediaType: 'video',
+      mediaFilePath: 'file:///tmp/video.mp4',
     });
     expect(viewLabel(obs)).toBe('View Video');
   });
@@ -630,8 +630,8 @@ describe('ObservationCard - view media button + behavior', () => {
   test('View button label is "View Media" when mediaType is null/unknown', () => {
     const obs = makeObservation({
       hasMedia: true,
-      mediaType: null as any,
-      mediaFilePath: 'file:///tmp/file.bin' as any,
+      mediaType: null,
+      mediaFilePath: 'file:///tmp/file.bin',
     });
     expect(viewLabel(obs)).toBe('View Media');
   });
@@ -642,8 +642,8 @@ describe('ObservationCard - view media button + behavior', () => {
   test('Pressing View Photo triggers the photo modal path', () => {
     const obs = makeObservation({
       hasMedia: true,
-      mediaType: 'photo' as any,
-      mediaFilePath: 'file:///tmp/photo.jpg' as any,
+      mediaType: 'photo',
+      mediaFilePath: 'file:///tmp/photo.jpg',
     });
     const result = simulatePress(obs);
     expect(result.opensPhotoModal).toBe(true);
@@ -657,8 +657,8 @@ describe('ObservationCard - view media button + behavior', () => {
   test('Pressing View Video triggers the video alert path', () => {
     const obs = makeObservation({
       hasMedia: true,
-      mediaType: 'video' as any,
-      mediaFilePath: 'file:///tmp/video.mp4' as any,
+      mediaType: 'video',
+      mediaFilePath: 'file:///tmp/video.mp4',
     });
     const result = simulatePress(obs);
     expect(result.opensPhotoModal).toBe(false);
@@ -672,8 +672,8 @@ describe('ObservationCard - view media button + behavior', () => {
   test('Unknown media type triggers the unknown alert path', () => {
     const obs = makeObservation({
       hasMedia: true,
-      mediaType: null as any,
-      mediaFilePath: 'file:///tmp/file.bin' as any,
+      mediaType: null,
+      mediaFilePath: 'file:///tmp/file.bin',
     });
     const result = simulatePress(obs);
     expect(result.opensPhotoModal).toBe(false);
