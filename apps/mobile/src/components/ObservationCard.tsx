@@ -4,8 +4,9 @@ import TagPill from './TagPill';
 import locationIcon from '../assets/icons/location-pin.png';
 import editIcon from '../assets/icons/edit.png';
 import mediaIcon from '../assets/icons/media_attached_icon.png';
+import { SyncStatus } from '../database/SyncStatus';
 
-export type ObservationStatus = 'Offline' | 'Synced' | 'Error';
+export type ObservationStatus = SyncStatus;
 
 export interface Observation {
   id: string;
@@ -63,7 +64,7 @@ const ObservationCard: React.FC<ObservationCardProps> = ({ observation, onEdit }
 
         <View style={styles.headerRight}>
           {status && (
-            <View style={[styles.statusBadge, status === 'Offline' && styles.statusOffline]}>
+            <View style={[styles.statusBadge, status === SyncStatus.PENDING && styles.statusOffline]}>
               <Text style={styles.statusText}>{status}</Text>
             </View>
           )}

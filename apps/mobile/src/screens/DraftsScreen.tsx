@@ -1,15 +1,20 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { View, Text, FlatList, TouchableOpacity, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useDraftJourneys } from '../hooks/useDraftJourneys';
 import styles from '../styles/DraftsScreen.styles';
+import { SyncStatus } from '../database/SyncStatus';
 
 const DraftsScreen: React.FC = () => {
   const router = useRouter();
-  const { drafts } = useDraftJourneys();
+  const { drafts, loadPendingDrafts } = useDraftJourneys();
 
-  const draftJourneys = drafts.filter((j) => j.status === 'draft');
+  const draftJourneys = drafts.filter((j) => j.status === SyncStatus.DRAFTED);
+
+  useEffect(() => {
+    loadPendingDrafts();
+  }, []);
 
   return (
     <SafeAreaView style={styles.root}>

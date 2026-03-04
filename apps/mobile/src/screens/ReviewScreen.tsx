@@ -41,7 +41,7 @@ const DEFAULT_SAMPLE_OBSERVATIONS: Observation[] = [
       'Butterfly activity notably high. Counted at least 12 monarch butterflies on the milkweed plants. Weather conditions ideal - sunny with light breeze.',
     tags: ['comment'],
     hasAudio: true,
-    status: 'Offline',
+    status: SyncStatus.PENDING,
   },
   {
     id: 'obs-2',
@@ -51,7 +51,7 @@ const DEFAULT_SAMPLE_OBSERVATIONS: Observation[] = [
       'Evidence of small mammal activity. Found fresh tracks in the mud near the water source, likely raccoon based on size and shape.',
     tags: ['mammal', 'water quality'],
     hasAudio: false,
-    status: 'Offline',
+    status: SyncStatus.PENDING,
   },
 ];
 
@@ -78,7 +78,7 @@ function dbObservationToUIObservation(dbObs: DBObservation): Observation {
     description: dbObs.observation || '',
     tags: dbObs.category_id ? [dbObs.category_id] : [],
     hasAudio: !!dbObs.audio_media_id,
-    status: dbObs.sync_status === 'synced' ? 'Synced' : 'Offline',
+    status: dbObs.sync_status as SyncStatus,
   };
 }
 
@@ -216,7 +216,7 @@ const ReviewScreen: React.FC<ReviewScreenProps> = ({ tripId: propTripId }) => {
       await saveDraft({
         id: tripId,
         createdAt: baseCreatedAt || Date.now(),
-        status: 'draft',
+        status: SyncStatus.DRAFTED,
         observations: observationsRef.current,
         projectId: selectedProjectId,
       });
@@ -258,7 +258,7 @@ const ReviewScreen: React.FC<ReviewScreenProps> = ({ tripId: propTripId }) => {
     await saveDraft({
       id: tripId,
       createdAt: baseCreatedAt,
-      status: 'draft',
+      status: SyncStatus.DRAFTED,
       observations: observationsRef.current,
       projectId: selectedProjectId,
     });
@@ -284,7 +284,7 @@ const ReviewScreen: React.FC<ReviewScreenProps> = ({ tripId: propTripId }) => {
       await saveDraft({
         id: tripId,
         createdAt: baseCreatedAt,
-        status: 'submitted',
+        status: SyncStatus.REVIEWED,
         observations: observationsRef.current,
         projectId: selectedProjectId,
       });
