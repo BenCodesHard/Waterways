@@ -5,10 +5,11 @@ import { CameraView, useCameraPermissions, useMicrophonePermissions } from 'expo
 import * as FileSystem from 'expo-file-system/legacy';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
-import { styles } from '../styles/CameraCaptureScreen.styles';
+import { createCameraCaptureScreenStyles } from '../styles/CameraCaptureScreen.styles';
 import { showToast } from '../utils/toast';
 import { attachLocalMediaToObservation } from '../services/CameraMediaService';
 import { useDraftJourneys } from '../hooks/useDraftJourneys';
+import { useTheme } from '../contexts/ThemeContext';
 
 type Mode = 'picture' | 'video';
 
@@ -31,8 +32,14 @@ async function persistToDocuments(srcUri: string, fileName: string) {
 
 export default function CameraCaptureScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ observationId?: string | string[] }>();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createCameraCaptureScreenStyles(colors), [colors]);
+  const params = useLocalSearchParams<{
+    observationId?: string | string[];
+    secondsElapsed?: string | string[];
+  }>();
   const observationId = normalizeParam(params.observationId);
+  const secondsElapsed = Number(normalizeParam(params.secondsElapsed) ?? '0');
   const { markObservationHasMedia } = useDraftJourneys();
 
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
@@ -140,7 +147,7 @@ export default function CameraCaptureScreen() {
         fileSize: size,
       });
 
-      markObservationHasMedia(observationId);
+      markObservationHasMedia(observationId, secondsElapsed, 'photo');
 
       showToast('Photo attached');
       router.back();
@@ -201,7 +208,7 @@ export default function CameraCaptureScreen() {
         fileSize: size,
       });
 
-      markObservationHasMedia(observationId);
+      markObservationHasMedia(observationId, secondsElapsed, 'video');
 
       showToast('Video attached');
       router.back();

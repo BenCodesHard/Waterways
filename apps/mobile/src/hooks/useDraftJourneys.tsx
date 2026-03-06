@@ -1,6 +1,14 @@
 import React, { createContext, useContext, useState, PropsWithChildren } from 'react';
 import type { Observation } from '../components/ObservationCard';
 import { getObservationsByTripId } from '../database/ObservationManager';
+
+import {
+  cancelDraftReminder,
+  cancelDraftRemindersForTrips,
+  scheduleDraftReminder,
+} from '../services/DraftReminderService';
+
+import { getMediaById } from '../database/MediaManager';
 import { SyncStatus } from '../database/SyncStatus';
 import { getTripsBySyncStatus, updateTripById } from '../database/TripManager';
 import { syncTrip } from '../database/SyncManager';
@@ -13,13 +21,22 @@ export interface JourneyDraft {
   projectId: string | null;
 }
 
+interface MediaEntry {
+  secondsElapsed: number;
+  mediaType: 'photo' | 'video';
+}
+
 interface DraftJourneysContextValue {
   drafts: JourneyDraft[];
   saveDraft: (draft: JourneyDraft) => void;
   submitDraft: (draft: JourneyDraft) => Promise<void>;
   loadPendingDrafts: () => Promise<void>;
   getDraftByTripId: (tripId: string) => Promise<JourneyDraft>;
-  markObservationHasMedia: (observationId: string) => void;
+  markObservationHasMedia: (
+    observationId: string,
+    secondsElapsed: number,
+    mediaType: 'photo' | 'video'
+  ) => void;
 }
 
 async function mapTripDataToJourneyDraftInterface(tripId: string): Promise<JourneyDraft> {
@@ -51,8 +68,9 @@ const DraftJourneysContext = createContext<DraftJourneysContextValue | null>(nul
 export const DraftJourneysProvider: React.FC<PropsWithChildren> = ({ children }) => {
   const [drafts, setDrafts] = useState<JourneyDraft[]>([]);
 
-  // Track which observation IDs have media attached
-  const [mediaObservationIds, setMediaObservationIds] = useState<Set<string>>(new Set());
+  const [mediaObservationMap, setMediaObservationMap] = useState<Map<string, MediaEntry>>(
+    new Map()
+  );
 
   const saveDraft = async (draft: JourneyDraft) => {
     // Add or update the draft in the list in memory
@@ -66,19 +84,47 @@ export const DraftJourneysProvider: React.FC<PropsWithChildren> = ({ children })
       return next;
     });
 
+    if (draft.status === SyncStatus.DRAFTED) {
+      const createdAt = draft.createdAt > 0 ? draft.createdAt : Date.now();
+      void scheduleDraftReminder(draft.id, createdAt).catch((error) => {
+        console.warn('[DraftReminder] Failed to schedule reminder:', error);
+      });
+    } else {
+      void cancelDraftReminder(draft.id).catch((error) => {
+        console.warn('[DraftReminder] Failed to cancel reminder:', error);
+      });
+    }
+
     // Update it to the database as well
     await updateTripById(draft.id, {
       sync_status: SyncStatus.DRAFTED,
     });
+    void cancelDraftReminder(draft.id).catch((error) => {
+      console.warn('[DraftReminder] Failed to cancel reminder:', error);
+    });
   };
 
-  // Called from CameraCaptureScreen after a successful photo/video capture
-  const markObservationHasMedia = (observationId: string) => {
-    setMediaObservationIds((prev) => new Set(prev).add(observationId));
+  const clearDrafts = () => {
+    const ids = drafts.map((journey) => journey.id);
+    setDrafts([]);
+    void cancelDraftRemindersForTrips(ids).catch((error) => {
+      console.warn('[DraftReminder] Failed to cancel reminders:', error);
+    });
+  };
+
+  const getDraftById = (id: string) => drafts.find((journey) => journey.id === id);
+
+  const markObservationHasMedia = (
+    observationId: string,
+    secondsElapsed: number,
+    mediaType: 'photo' | 'video'
+  ) => {
+    setMediaObservationMap((prev) =>
+      new Map(prev).set(observationId, { secondsElapsed, mediaType })
+    );
   };
 
   const getDraftByTripId = async (tripId: string): Promise<JourneyDraft> => {
-    // First, check if we have an in-memory draft with edits
     const existingDraft = drafts.find((d) => d.id === tripId);
     if (existingDraft) {
       return existingDraft;

@@ -15,6 +15,7 @@ import { toast } from 'sonner';
 import { useAuth } from '../contexts/AuthContext';
 import { LoginPage } from './LoginPage';
 import { DEFAULT_FILTER_OPTIONS, type FilterOptions } from '@waterways/shared';
+import { AdminPage } from './Admin';
 
 const ObservationDetails = lazy(() =>
   import('../components/ObservationDetails').then((module) => ({
@@ -75,6 +76,7 @@ export function Dashboard() {
   const [selectedObservation, setSelectedObservation] = useState<Observation | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [dailyReportOpen, setDailyReportOpen] = useState(false);
+  const [adminOpen, setAdminOpen] = useState(false);
 
   const observationsCacheRef = useRef<
     Map<
@@ -101,39 +103,42 @@ export function Dashboard() {
     return 3;
   };
 
-  const buildCacheKey = (
-    bounds: ObservationBounds,
-    zoom: number,
-    activeFilters: FilterOptions,
-    mode: 'aggregate' | 'detailed',
-    requestLimit: number
-  ): string => {
-    const precision = getBoundsPrecision(zoom);
-    const normalizedBounds = {
-      ne: [toFixedCoord(bounds.ne[0], precision), toFixedCoord(bounds.ne[1], precision)] as [
-        number,
-        number,
-      ],
-      sw: [toFixedCoord(bounds.sw[0], precision), toFixedCoord(bounds.sw[1], precision)] as [
-        number,
-        number,
-      ],
-    };
+  const buildCacheKey = useCallback(
+    (
+      bounds: ObservationBounds,
+      zoom: number,
+      activeFilters: FilterOptions,
+      mode: 'aggregate' | 'detailed',
+      requestLimit: number
+    ): string => {
+      const precision = getBoundsPrecision(zoom);
+      const normalizedBounds = {
+        ne: [toFixedCoord(bounds.ne[0], precision), toFixedCoord(bounds.ne[1], precision)] as [
+          number,
+          number,
+        ],
+        sw: [toFixedCoord(bounds.sw[0], precision), toFixedCoord(bounds.sw[1], precision)] as [
+          number,
+          number,
+        ],
+      };
 
-    return JSON.stringify({
-      mode,
-      requestLimit,
-      precision,
-      bounds: normalizedBounds,
-      filters: {
-        dateFrom: activeFilters.dateFrom,
-        dateTo: activeFilters.dateTo,
-        types: [...activeFilters.types].sort(),
-        keywords: activeFilters.keywords.trim().toLowerCase(),
-        myProjects: activeFilters.myProjects,
-      },
-    });
-  };
+      return JSON.stringify({
+        mode,
+        requestLimit,
+        precision,
+        bounds: normalizedBounds,
+        filters: {
+          dateFrom: activeFilters.dateFrom,
+          dateTo: activeFilters.dateTo,
+          types: [...activeFilters.types].sort(),
+          keywords: activeFilters.keywords.trim().toLowerCase(),
+          myProjects: activeFilters.myProjects,
+        },
+      });
+    },
+    []
+  );
 
   // Load category list for the type filter
   useEffect(() => {
@@ -259,7 +264,7 @@ export function Dashboard() {
       cancelled = true;
       globalThis.clearTimeout(timer);
     };
-  }, [mapBounds, filters, mapZoom, setLoading]);
+  }, [mapBounds, filters, mapZoom, setLoading, buildCacheKey]);
 
   // Reset showLogin when user state changes
   useEffect(() => {
@@ -272,6 +277,10 @@ export function Dashboard() {
     if (!user) {
       setShowLogin(true);
     }
+  };
+
+  const handleAdminClick = () => {
+    setAdminOpen(true);
   };
 
   // Admin action handlers
@@ -393,6 +402,14 @@ export function Dashboard() {
     );
   }
 
+  if (adminOpen) {
+    return (
+      <Suspense fallback={null}>
+        <AdminPage onClose={() => setAdminOpen(false)} />
+      </Suspense>
+    );
+  }
+
   return (
     <div className="flex flex-col h-screen bg-gray-50">
       <Header
@@ -402,6 +419,7 @@ export function Dashboard() {
         mapAlertMessage={topMapAlertMessage}
         onExportCSV={handleExportCSV}
         onAccountClick={handleAccountClick}
+        onAdminClick={handleAdminClick}
         filteredUserId={filteredUserId}
         filteredUserName={filteredUserName}
         onClearUserFilter={() => setFilteredUserId(null)}

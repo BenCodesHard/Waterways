@@ -31,7 +31,11 @@ const DB_NAME = 'waterways.db';
 const LOCAL_SETTINGS_ID = 1;
 
 function isNativeDatabaseNullPointer(error: unknown): boolean {
-  const message = String((error as any)?.message ?? error ?? '');
+  const message =
+    typeof error === 'object' && error !== null && 'message' in error
+      ? String((error as Record<string, unknown>).message)
+      : String(error ?? '');
+
   return (
     message.includes('NativeDatabase.prepareAsync') ||
     message.includes('NativeDatabase.execAsync') ||
