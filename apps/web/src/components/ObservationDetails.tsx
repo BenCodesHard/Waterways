@@ -2,7 +2,7 @@ import { Observation } from '../types/observation';
 import { Badge } from './ui/badge';
 import { Separator } from './ui/separator';
 import { Button } from './ui/button';
-import { Calendar, Clock, MapPin, User, X, UserX, Trash2, Filter, Trash } from 'lucide-react';
+import { Calendar, Clock, MapPin, User, X, UserX, Trash2, Trash } from 'lucide-react';
 import { ImageWithFallback } from './ImageWithFallback';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
@@ -13,7 +13,6 @@ interface ObservationDetailsProps {
   onClose: () => void;
   onDeleteObservation?: (observationId: string) => void;
   onDeleteAllUserObservations?: (userId: string) => void;
-  onFilterByUser?: (userId: string) => void;
   onBanUser?: (userId: string) => void;
 }
 
@@ -23,7 +22,6 @@ export function ObservationDetails({
   onClose,
   onDeleteObservation,
   onDeleteAllUserObservations,
-  onFilterByUser,
   onBanUser,
 }: ObservationDetailsProps) {
   const { user } = useAuth();
@@ -47,12 +45,6 @@ export function ObservationDetails({
     }
   };
 
-  const handleFilterByUser = () => {
-    onFilterByUser?.(observation.userId);
-    toast.success(`Filtering observations by ${observation.observerName}`);
-    onClose();
-  };
-
   const handleDeleteAllUserPosts = () => {
     if (
       window.confirm(
@@ -74,10 +66,7 @@ export function ObservationDetails({
         {/* Header */}
         <div className="flex items-start justify-between p-4 border-b border-gray-200">
           <div className="flex-1">
-            <h2 className="font-semibold text-lg text-neutral-950">{observation.location.name}</h2>
-            <p className="text-sm text-muted-foreground mt-1">
-              {observation.type} recorded by {observation.observerName}
-            </p>
+            <h2 className="font-semibold text-lg text-neutral-950">{observation.type}</h2>
           </div>
           <button
             onClick={onClose}
@@ -92,15 +81,6 @@ export function ObservationDetails({
           <div className="p-4 bg-gray-50 border-b border-gray-200">
             <p className="text-xs text-muted-foreground mb-2">Admin Actions</p>
             <div className="grid grid-cols-2 gap-2">
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={handleFilterByUser}
-                className="w-full justify-start"
-              >
-                <Filter className="size-4 mr-2" />
-                Filter by User
-              </Button>
               <Button
                 size="sm"
                 variant="outline"
@@ -150,7 +130,15 @@ export function ObservationDetails({
               <Calendar className="size-4 mt-0.5 text-muted-foreground shrink-0" />
               <div>
                 <p className="text-sm text-muted-foreground">Date</p>
-                <p className="text-sm">{observation.date}</p>
+                <p className="text-sm">
+                  {(() => {
+                    const dateObj = new Date(observation.createdAt);
+                    const month = dateObj.getUTCMonth() + 1;
+                    const day = dateObj.getUTCDate();
+                    const year = dateObj.getUTCFullYear();
+                    return `${month}/${day}/${year}`;
+                  })()}
+                </p>
               </div>
             </div>
 
@@ -158,7 +146,14 @@ export function ObservationDetails({
               <Clock className="size-4 mt-0.5 text-muted-foreground shrink-0" />
               <div>
                 <p className="text-sm text-muted-foreground">Time</p>
-                <p className="text-sm">{observation.timestamp}</p>
+                <p className="text-sm">
+                  {(() => {
+                    const dateObj = new Date(observation.createdAt);
+                    const hours = String(dateObj.getUTCHours()).padStart(2, '0');
+                    const minutes = String(dateObj.getUTCMinutes()).padStart(2, '0');
+                    return `${hours}:${minutes} UTC`;
+                  })()}
+                </p>
               </div>
             </div>
 
@@ -174,8 +169,7 @@ export function ObservationDetails({
               <MapPin className="size-4 mt-0.5 text-muted-foreground shrink-0" />
               <div>
                 <p className="text-sm text-muted-foreground">Location</p>
-                <p className="text-sm">{observation.location.name}</p>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm">
                   {observation.location.lat.toFixed(4)}, {observation.location.lng.toFixed(4)}
                 </p>
               </div>
@@ -184,13 +178,16 @@ export function ObservationDetails({
 
           <Separator />
 
-          <div>
-            <h3 className="font-medium mb-2">Project</h3>
-            <p className="text-sm">{observation.projectName}</p>
-          </div>
+          {observation.projectName &&
+            observation.projectName.toLowerCase() !== 'untitled project' && (
+              <div>
+                <h3 className="font-medium mb-2">Project</h3>
+                <p className="text-sm">{observation.projectName}</p>
+              </div>
+            )}
 
           <div>
-            <h3 className="font-medium mb-2">Observation</h3>
+            <h3 className="font-medium mb-2">Description</h3>
             <p className="text-sm">{observation.observation}</p>
           </div>
 
