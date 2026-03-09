@@ -118,21 +118,6 @@ export function FilterPanel({
             onChange={(e) => handleFilterChange('dateTo', e.target.value)}
           />
         </div>
-        {filters.types.length > 0 && (
-          <p className="text-xs text-muted-foreground">
-            {filters.types.length} type{filters.types.length !== 1 ? 's' : ''} selected
-          </p>
-        )}
-      </div>
-
-      <div className="space-y-2">
-        <Label htmlFor="keywords">Keywords</Label>
-        <Input
-          id="keywords"
-          placeholder="Search observations..."
-          value={filters.keywords}
-          onChange={(e) => handleFilterChange('keywords', e.target.value)}
-        />
       </div>
 
       <div className="space-y-2">

@@ -241,11 +241,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('focus', handleWindowFocus);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       subscription.unsubscribe();
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, [syncSession, updateUserFromSupabase]);
 
-  const signIn = async (email: string, password: string) => {
+  const signIn = useCallback(async (email: string, password: string) => {
     const { data, error } = await supabase.auth.signInWithPassword({
       email,
       password,
@@ -255,12 +254,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       throw error;
     }
 
-    if (data.user) {
-      await updateUserFromSupabase(data.user);
+    if (!data.user) {
+      throw new Error('Sign in did not return a user session');
     }
-  };
+  }, []);
 
-  const signUp = async (name: string, email: string, password: string) => {
+  const signUp = useCallback(async (name: string, email: string, password: string) => {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
@@ -275,18 +274,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       throw error;
     }
 
-    if (data.user) {
-      await updateUserFromSupabase(data.user);
+    if (!data.user) {
+      throw new Error('Sign up did not return a user');
     }
-  };
+  }, []);
 
-  const signOut = async () => {
+  const signOut = useCallback(async () => {
     const { error } = await supabase.auth.signOut();
     if (error) {
       throw error;
     }
     setUser(null);
-  };
+  }, []);
 
   const value = useMemo(
     () => ({ user, signIn, signUp, signOut, refreshSession, sessionVersion, loading }),
