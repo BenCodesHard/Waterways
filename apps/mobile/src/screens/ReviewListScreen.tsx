@@ -4,7 +4,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { supabase } from '@waterways/shared/src/supabase/client';
 import { useAuth } from '../hooks/useAuth';
-import styles from '../styles/ReviewListScreen.styles';
+import { createReviewListScreenStyles } from '../styles/ReviewListScreen.styles';
+import { useTheme } from '../contexts/ThemeContext';
 
 interface SubmittedJourney {
   id: string;
@@ -17,7 +18,7 @@ interface SubmittedJourney {
 
 type TripRow = {
   id: string;
-  user_id: string;
+  user_id: string | null;
   project_id: string | null;
   start_time: string | null;
   end_time: string | null;
@@ -27,8 +28,19 @@ type TripRow = {
   unique_userID_localID_pair: string | null;
 };
 
+type ObservationTripRow = {
+  trip_id: string | null;
+};
+
+type ProjectNameRow = {
+  id: string;
+  name: string;
+};
+
 const ReviewListScreen = () => {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = React.useMemo(() => createReviewListScreenStyles(colors), [colors]);
   const { userId, loading: authLoading } = useAuth();
   const [submittedJourneys, setSubmittedJourneys] = useState<SubmittedJourney[]>([]);
   const [loading, setLoading] = useState(true);
@@ -71,7 +83,8 @@ const ReviewListScreen = () => {
             .in('trip_id', tripIds)
             .eq('user_id', userId);
 
-          observationCounts = (observationRows ?? []).reduce<Record<string, number>>((acc, row) => {
+          const typedObservationRows = (observationRows ?? []) as ObservationTripRow[];
+          observationCounts = typedObservationRows.reduce<Record<string, number>>((acc, row) => {
             const tripId = row.trip_id;
             if (tripId) {
               acc[tripId] = (acc[tripId] ?? 0) + 1;
@@ -86,7 +99,8 @@ const ReviewListScreen = () => {
             .select('id, name')
             .in('id', projectIds);
 
-          projectNames = (projectRows ?? []).reduce<Record<string, string>>((acc, row) => {
+          const typedProjectRows = (projectRows ?? []) as ProjectNameRow[];
+          projectNames = typedProjectRows.reduce<Record<string, string>>((acc, row) => {
             acc[row.id] = row.name;
             return acc;
           }, {});
@@ -149,7 +163,7 @@ const ReviewListScreen = () => {
         </View>
 
         {loading ? (
-          <ActivityIndicator color="#94a3b8" />
+          <ActivityIndicator color={colors.textMuted} />
         ) : submittedJourneys.length === 0 ? (
           <View style={styles.emptyState}>
             <Text style={styles.emptyIcon}>📄</Text>

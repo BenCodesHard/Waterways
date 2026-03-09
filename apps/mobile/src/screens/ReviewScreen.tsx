@@ -3,7 +3,7 @@ import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator } from 'rea
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { classifyObservation } from '../services/ObservationClassifier';
-import styles from '../styles/ReviewScreen.styles';
+import { createReviewScreenStyles } from '../styles/ReviewScreen.styles';
 import ObservationCard, { Observation } from '../components/ObservationCard';
 import PrimaryButton from '../components/form/PrimaryButton';
 import { JourneyDraft, useDraftJourneys } from '../hooks/useDraftJourneys';
@@ -13,6 +13,7 @@ import { useAuth } from '../hooks/useAuth';
 import { syncTrip } from '../database/SyncManager';
 import { getObservationsByTripId } from '../database/ObservationManager';
 import { Observation as DBObservation } from '@waterways/shared/src/models/local-db-rows';
+import { useTheme } from '../contexts/ThemeContext';
 
 export interface ReviewScreenProps {
   tripId?: string;
@@ -71,6 +72,8 @@ function dbObservationToUIObservation(dbObs: DBObservation): Observation {
 
 const ReviewScreen: React.FC<ReviewScreenProps> = ({ tripId: propTripId }) => {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = React.useMemo(() => createReviewScreenStyles(colors), [colors]);
   const params = useLocalSearchParams<{ id?: string; tripId?: string }>();
   const { getDraftByTripId, saveDraft } = useDraftJourneys();
 
@@ -138,8 +141,8 @@ const ReviewScreen: React.FC<ReviewScreenProps> = ({ tripId: propTripId }) => {
     return (
       <SafeAreaView style={styles.root}>
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-          <ActivityIndicator size="large" color="#3B82F6" />
-          <Text style={{ color: '#F9FAFB', marginTop: 16 }}>Loading observations...</Text>
+          <ActivityIndicator size="large" color={colors.primary} />
+          <Text style={{ color: colors.textPrimary, marginTop: 16 }}>Loading observations...</Text>
         </View>
       </SafeAreaView>
     );
@@ -206,7 +209,7 @@ const ReviewScreen: React.FC<ReviewScreenProps> = ({ tripId: propTripId }) => {
   if (authLoading) {
     return (
       <SafeAreaView style={styles.root}>
-        <Text style={{ color: '#F9FAFB', textAlign: 'center', marginTop: 50 }}>
+        <Text style={{ color: colors.textPrimary, textAlign: 'center', marginTop: 50 }}>
           Loading user data...
         </Text>
       </SafeAreaView>
@@ -225,7 +228,7 @@ const ReviewScreen: React.FC<ReviewScreenProps> = ({ tripId: propTripId }) => {
         {/* Observations list */}
         {observations.length === 0 ? (
           <View style={{ padding: 20, alignItems: 'center' }}>
-            <Text style={{ color: '#9CA3AF', fontSize: 16 }}>
+            <Text style={{ color: colors.textMuted, fontSize: 16 }}>
               No observations recorded for this journey.
             </Text>
           </View>

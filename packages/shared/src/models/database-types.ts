@@ -10,18 +10,27 @@ export type Database = {
     Tables: {
       observation_categories: {
         Row: {
-          active: boolean | null;
+          color: string | null;
           id: number;
+          is_active: boolean | null;
+          is_fallback: boolean;
+          keywords: string[] | null;
           type: string;
         };
         Insert: {
-          active?: boolean | null;
+          color?: string | null;
           id?: number;
+          is_active?: boolean | null;
+          is_fallback?: boolean;
+          keywords?: string[] | null;
           type: string;
         };
         Update: {
-          active?: boolean | null;
+          color?: string | null;
           id?: number;
+          is_active?: boolean | null;
+          is_fallback?: boolean;
+          keywords?: string[] | null;
           type?: string;
         };
         Relationships: [];
@@ -36,7 +45,7 @@ export type Database = {
           observation_media: string[] | null;
           trip_id: string | null;
           unique_userID_localID_pair: string;
-          user_id: string;
+          user_id: string | null;
         };
         Insert: {
           categories?: string[] | null;
@@ -47,7 +56,7 @@ export type Database = {
           observation_media?: string[] | null;
           trip_id?: string | null;
           unique_userID_localID_pair: string;
-          user_id?: string;
+          user_id?: string | null;
         };
         Update: {
           categories?: string[] | null;
@@ -58,7 +67,7 @@ export type Database = {
           observation_media?: string[] | null;
           trip_id?: string | null;
           unique_userID_localID_pair?: string;
-          user_id?: string;
+          user_id?: string | null;
         };
         Relationships: [
           {
@@ -182,7 +191,7 @@ export type Database = {
           start_location: unknown;
           start_time: string | null;
           unique_userID_localID_pair: string;
-          user_id: string;
+          user_id: string | null;
         };
         Insert: {
           created_at?: string;
@@ -193,7 +202,7 @@ export type Database = {
           start_location?: unknown;
           start_time?: string | null;
           unique_userID_localID_pair: string;
-          user_id?: string;
+          user_id?: string | null;
         };
         Update: {
           created_at?: string;
@@ -204,7 +213,7 @@ export type Database = {
           start_location?: unknown;
           start_time?: string | null;
           unique_userID_localID_pair?: string;
-          user_id?: string;
+          user_id?: string | null;
         };
         Relationships: [
           {
@@ -252,7 +261,7 @@ export type Database = {
           id: string;
           last_name: string | null;
           role: string | null;
-          share_name_on_map: boolean | null;
+          share_name_on_map: boolean;
           status: string | null;
           verified: boolean | null;
         };
@@ -263,7 +272,7 @@ export type Database = {
           id: string;
           last_name?: string | null;
           role?: string | null;
-          share_name_on_map?: boolean | null;
+          share_name_on_map?: boolean;
           status?: string | null;
           verified?: boolean | null;
         };
@@ -274,7 +283,7 @@ export type Database = {
           id?: string;
           last_name?: string | null;
           role?: string | null;
-          share_name_on_map?: boolean | null;
+          share_name_on_map?: boolean;
           status?: string | null;
           verified?: boolean | null;
         };
@@ -584,6 +593,54 @@ export type Database = {
         Returns: boolean;
       };
       geomfromewkt: { Args: { '': string }; Returns: unknown };
+      get_filtered_observations: {
+        Args: {
+          p_categories?: string[];
+          p_keywords?: string;
+          p_limit?: number;
+          p_max_lat?: number;
+          p_max_lng?: number;
+          p_min_lat?: number;
+          p_min_lng?: number;
+          p_month?: number;
+          p_my_projects_only?: boolean;
+          p_offset?: number;
+          p_project_id?: string;
+          p_since?: string;
+          p_until?: string;
+          p_year?: number;
+        };
+        Returns: {
+          categories: string[];
+          created_at: string;
+          id: string;
+          latitude: number;
+          location: string;
+          longitude: number;
+          observation: string;
+          observation_media: string[];
+          observer_first_name: string;
+          observer_last_name: string;
+          project_description: string;
+          project_id: string;
+          project_name: string;
+          total_count: number;
+          trip_id: string;
+          user_id: string;
+        }[];
+      };
+      get_observation_types: {
+        Args: never;
+        Returns: {
+          type: string;
+        }[];
+      };
+      get_observation_years: {
+        Args: { p_my_projects_only?: boolean; p_project_id?: string };
+        Returns: {
+          year: number;
+        }[];
+      };
       gettransactionid: { Args: never; Returns: unknown };
       longtransactionsenabled: { Args: never; Returns: boolean };
       populate_geometry_columns:

@@ -11,8 +11,16 @@
     "moduleResolution": "bundler",
     "baseUrl": ".",
     "paths": {
-      "@shared/*": ["packages/shared/src/*"]
+      "@waterways/shared/*": [
+        "packages/shared/*"
+      ],
+      "@shared/*": [
+        "packages/shared/src/*"
+      ]
     },
-    "types": ["jest", "node"]
+    "types": [
+      "jest",
+      "node"
+    ]
   }
 }

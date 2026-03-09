@@ -1,5 +1,12 @@
 /* global setTimeout */
-import { createContext, useContext, useState, useEffect, useMemo, ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useMemo,
+  ReactNode,
+} from 'react';
 import { supabase } from '../services/supabase';
 import type { User as SupabaseUser } from '@supabase/supabase-js';
 import { getUserProjects } from '../api/projects';
@@ -9,9 +16,10 @@ interface User {
   id: string;
   name: string;
   email: string;
+  showNameOnMap: boolean;
   isAdmin: boolean;
   role?: string | null;
-  projects?: string[];
+  projects?: Array<{ id: string; name: string }>;
 }
 
 interface AuthContextType {
@@ -102,6 +110,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       id: userId,
       name: supabaseUser.user_metadata?.name || supabaseUser.email?.split('@')[0] || 'User',
       email: supabaseUser.email || '',
+      showNameOnMap: true,
       isAdmin: false, // Default to false, will update when role query completes
       role: null,
       projects: [],

@@ -106,6 +106,8 @@ fastlane/Preview.html
 *.jks
 *.p12
 *.pem
+*.p8
+credentials.json
 serviceAccountKey.json
 *.mobileprovision
 
@@ -158,3 +160,4 @@ waterways.db
 *.db-walr
 
 .github
+GEMINI.md

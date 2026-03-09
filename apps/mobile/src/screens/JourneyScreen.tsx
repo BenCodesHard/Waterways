@@ -1,9 +1,9 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { RecentObservationItem } from '../components/RecentObservationItem';
-import { styles } from '../styles/JourneyScreen.styles';
+import { createJourneyScreenStyles } from '../styles/JourneyScreen.styles';
 
 import { updateTripById } from '../database/TripManager';
 import { getObservationsByTripId } from '../database/ObservationManager';
@@ -30,6 +30,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getMediaCountsForTrip } from '../services/MediaQueries';
 import { useWakeWord } from '../hooks/useWakeWord';
 import type { WakeWordMatch } from '../utils/stringMatching';
+import { useTheme } from '../contexts/ThemeContext';
 
 const ACTIVE_TRIP_KEY = '@waterways:active_trip_id';
 
@@ -57,6 +58,8 @@ interface JourneyScreenProps {
 
 export default function JourneyScreen({ tripId }: JourneyScreenProps) {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createJourneyScreenStyles(colors), [colors]);
   const journeyStartRef = useRef<number>(Date.now());
   const [secondsElapsed, setSecondsElapsed] = useState(0);
 
@@ -75,6 +78,9 @@ export default function JourneyScreen({ tripId }: JourneyScreenProps) {
   const [recordingCountdown, setRecordingCountdown] = useState(0); // 0 = not recording, 1-15 = countdown
   const recordingCountdownRef = useRef<ReturnType<typeof globalThis.setInterval> | null>(null);
   const processingWakeWordRef = useRef(false);
+  const stopObservationRecordingRef = useRef<(() => Promise<void>) | null>(null);
+  const loadObservationsRef = useRef<((activeTripId: string) => Promise<void>) | null>(null);
+  const startCameraWindowRef = useRef<((observationId: string) => void) | null>(null);
 
   // --- Wake word state ---
   const [wakeWordEnabled, setWakeWordEnabled] = useState(false);
@@ -237,7 +243,7 @@ export default function JourneyScreen({ tripId }: JourneyScreenProps) {
       // Reset recorder
       try {
         await recorder.stop();
-      } catch (_err) {
+      } catch {
         // Ignore
       }
 
@@ -250,7 +256,7 @@ export default function JourneyScreen({ tripId }: JourneyScreenProps) {
         setRecordingCountdown((prev) => {
           if (prev <= 1) {
             // Countdown finished, stop recording
-            void stopObservationRecording();
+            void stopObservationRecordingRef.current?.();
             return 0;
           }
           return prev - 1;
@@ -291,10 +297,10 @@ export default function JourneyScreen({ tripId }: JourneyScreenProps) {
       }
 
       const observationId = await saveAudioObservationForTrip(tripId, userId, fileUri);
-      await loadObservations(tripId);
+      await loadObservationsRef.current?.(tripId);
 
       if (observationId) {
-        startCameraWindow(observationId);
+        startCameraWindowRef.current?.(observationId);
       }
     } catch (e) {
       console.error('[JourneyScreen] Failed to save observation:', e);
@@ -304,6 +310,10 @@ export default function JourneyScreen({ tripId }: JourneyScreenProps) {
       processingWakeWordRef.current = false;
     }
   }, [tripId, recorder, configureIdleAudioMode]);
+
+  useEffect(() => {
+    stopObservationRecordingRef.current = stopObservationRecording;
+  }, [stopObservationRecording]);
 
   // Cleanup countdown timer on unmount
   useEffect(() => {
@@ -338,6 +348,10 @@ export default function JourneyScreen({ tripId }: JourneyScreenProps) {
   }, []);
 
   useEffect(() => {
+    loadObservationsRef.current = loadObservations;
+  }, [loadObservations]);
+
+  useEffect(() => {
     if (!tripId) return;
     void loadObservations(tripId);
   }, [tripId, loadObservations]);
@@ -369,6 +383,10 @@ export default function JourneyScreen({ tripId }: JourneyScreenProps) {
       });
     }, 1000);
   }, []);
+
+  useEffect(() => {
+    startCameraWindowRef.current = startCameraWindow;
+  }, [startCameraWindow]);
 
   // Cleanup camera window timer on unmount
   useEffect(() => {
@@ -468,7 +486,7 @@ export default function JourneyScreen({ tripId }: JourneyScreenProps) {
 
           <View style={styles.statsRow}>
             <View style={styles.statItem}>
-              <Text style={[styles.statValue, { color: '#55A7FF' }]}>{obsCount}</Text>
+              <Text style={[styles.statValue, { color: colors.primary }]}>{obsCount}</Text>
               <Text style={styles.statLabel}>Observations</Text>
             </View>
 
@@ -478,7 +496,7 @@ export default function JourneyScreen({ tripId }: JourneyScreenProps) {
             </View>
 
             <View style={styles.statItem}>
-              <Text style={[styles.statValue, { color: '#FFB020' }]}>{videoCount}</Text>
+              <Text style={[styles.statValue, { color: '#F59E0B' }]}>{videoCount}</Text>
               <Text style={styles.statLabel}>Videos</Text>
             </View>
           </View>
@@ -559,7 +577,7 @@ export default function JourneyScreen({ tripId }: JourneyScreenProps) {
 
         {loadingObservations ? (
           <View style={{ paddingVertical: 16 }}>
-            <ActivityIndicator />
+            <ActivityIndicator color={colors.textMuted} />
           </View>
         ) : (
           <>

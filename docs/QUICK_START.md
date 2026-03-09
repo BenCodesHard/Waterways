@@ -29,11 +29,11 @@ Setup and development guide for Waterways — an offline-first mobile app with c
 
 Commands in this guide run from one of three directories:
 
-| Directory | Commands |
-|---|---|
-| **repo root** (`waterways/`) | `yarn install`, `yarn mobile`, `yarn web`, `yarn lint`, `yarn test`, `yarn format`, `yarn type-check` |
-| **`apps/mobile/`** | `yarn start`, `yarn prebuild`, `yarn build:apk`, `yarn run:android`, `yarn install:debug`, `yarn start:dev-client` |
-| **`apps/mobile/android/`** | Gradle wrapper commands: `./gradlew assembleRelease`, `./gradlew bundleRelease`, etc. (use `.\gradlew.bat` on Windows) |
+| Directory                    | Commands                                                                                                               |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| **repo root** (`waterways/`) | `yarn install`, `yarn mobile`, `yarn web`, `yarn lint`, `yarn test`, `yarn format`, `yarn type-check`                  |
+| **`apps/mobile/`**           | `yarn start`, `yarn prebuild`, `yarn build:apk`, `yarn run:android`, `yarn install:debug`, `yarn start:dev-client`     |
+| **`apps/mobile/android/`**   | Gradle wrapper commands: `./gradlew assembleRelease`, `./gradlew bundleRelease`, etc. (use `.\gradlew.bat` on Windows) |
 
 Each command block below includes a `# Run from:` comment when it isn't obvious.
 
@@ -89,13 +89,13 @@ Opens at `http://localhost:5173` (or the next available Vite port).
 
 ## Android Build Options
 
-| Build type | Best for | How to start |
-|---|---|---|
-| **Expo Go** | Fast JS/UI changes — no native rebuild | `yarn mobile` (repo root) |
-| **Dev Client** | Native module work with fast JS reloads | `yarn run:android` then `yarn start:dev-client` (both from `apps/mobile`) |
-| **Debug APK** | QA or sharing with testers | `yarn prebuild && yarn build:apk` (`apps/mobile`) → `apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk` |
-| **Release APK/AAB** | Pre-release or Play Store submission | See [Release Builds](#release-builds) |
-| **EAS Cloud** | Team builds without local Gradle — not yet verified for this repo | `eas build --platform android --profile preview` (`apps/mobile`) |
+| Build type          | Best for                                                          | How to start                                                                                                        |
+| ------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| **Expo Go**         | Fast JS/UI changes — no native rebuild                            | `yarn mobile` (repo root)                                                                                           |
+| **Dev Client**      | Native module work with fast JS reloads                           | `yarn run:android` then `yarn start:dev-client` (both from `apps/mobile`)                                           |
+| **Debug APK**       | QA or sharing with testers                                        | `yarn prebuild && yarn build:apk` (`apps/mobile`) → `apps/mobile/android/app/build/outputs/apk/debug/app-debug.apk` |
+| **Release APK/AAB** | Pre-release or Play Store submission                              | See [Release Builds](#release-builds)                                                                               |
+| **EAS Cloud**       | Team builds without local Gradle — not yet verified for this repo | `eas build --platform android --profile preview` (`apps/mobile`)                                                    |
 
 ### Gradle wrapper note
 
@@ -289,11 +289,32 @@ The Journey screen should show a wake-word status message (`Wake word is startin
 
 See [WAKE_WORD_SYSTEM.md](WAKE_WORD_SYSTEM.md) for design notes.
 
-### Cloud builds with EAS (optional)
+### When Is a Native Rebuild Required?
 
-EAS Build compiles artifacts without local Gradle setup.
+Not every change needs a full native rebuild. Use this table to decide:
 
-> ⚠️ EAS has not been verified for this repo — all builds so far have been done locally. It will likely be needed for Play Store deployment. Validate with the `preview` profile and confirm `eas.json` and plugins before relying on it.
+| What changed | Rebuild needed? | What to do |
+|---|---|---|
+| JS/TS code, React components, styles | **No** | Hot-reload / restart Metro |
+| `app.config.ts` or `app.json` (name, permissions, plugins, bundle ID, etc.) | **Yes** | `yarn prebuild --clean` then rebuild, or trigger an EAS build |
+| `eas.json` (build profiles, environment) | **Yes (EAS only)** | Trigger a new EAS build |
+| `plugins/withAndroidCompatibility.js` or any Expo config plugin | **Yes** | `yarn prebuild --clean` then rebuild |
+| `package.json` if adding/removing a native module (e.g. camera, voice) | **Yes** | `yarn install` then `yarn prebuild --clean` then rebuild |
+| `patches/` (patch-package files) | **Yes** | `yarn install` (applies patches) then `yarn prebuild --clean` then rebuild |
+| Supabase edge functions or migrations | **No** | Deploy via Supabase CLI; no app rebuild needed |
+| `.env` variables used at build time | **Yes** | Rebuild to bake in new values |
+| `.env` variables read at runtime via `Constants.expoConfig.extra` | **No** | Restart the app (values are embedded at build time, so a rebuild is needed if they actually changed) |
+| Android `gradle.properties` or iOS plist changes | **Yes** | `yarn prebuild --clean` then rebuild |
+
+> **Rule of thumb:** if the change touches anything outside `src/`, you probably need a rebuild.
+
+---
+
+### Cloud Builds with EAS
+
+EAS Build compiles native artifacts (iOS and Android) in the cloud without requiring local Xcode or Gradle setup.
+
+#### Local EAS builds (from your machine)
 
 **One-time setup:**
 
@@ -307,11 +328,37 @@ eas build:configure
 **Build commands (from `apps/mobile`):**
 
 ```bash
-eas build --platform android --profile preview      # internal testing
-eas build --platform android --profile production   # Play Store
+eas build --platform ios --profile development       # iOS dev client
+eas build --platform android --profile preview       # Android internal testing
+eas build --platform android --profile production    # Play Store
 ```
 
-Download the APK/AAB from the EAS Dashboard.
+Download artifacts from the [EAS Dashboard](https://expo.dev).
+
+#### CI/CD builds (GitLab pipeline)
+
+The GitLab pipeline can trigger EAS iOS builds automatically. The job `eas_build_ios_development` is defined in `.gitlab-ci.yml`.
+
+**How to trigger a CI build:**
+
+| Trigger | Behavior |
+|---|---|
+| Push to `main` | Job appears as a **manual** play button in the pipeline |
+| Run pipeline from GitLab web UI (**CI/CD → Pipelines → Run pipeline**) | Job runs **automatically** |
+
+**Required setup — `EXPO_TOKEN`:**
+
+EAS CLI authenticates via the `EXPO_TOKEN` environment variable in CI. You must configure it once in GitLab:
+
+1. Generate a token at [expo.dev](https://expo.dev) → **Account Settings → Access Tokens → Create Token**
+2. In your GitLab repo go to **Settings → CI/CD → Variables → Add Variable**:
+   - **Key:** `EXPO_TOKEN`
+   - **Value:** *(paste your token)*
+   - **Mask variable:** ✅ (hides it from job logs)
+   - **Protect variable:** ❌ **leave unchecked** unless the branch is protected — protected variables are only injected into jobs running on **protected** branches
+3. Commit and push — the build job will now authenticate automatically
+
+> **Common pitfall:** if the build fails with `An Expo user account is required to proceed`, the `EXPO_TOKEN` variable is either missing, misspelled, or marked as protected on a non-protected branch. Edit the variable in GitLab and uncheck "Protect variable."
 
 ---
 
@@ -362,6 +409,7 @@ yarn start --clear
 ### Android SDK not found
 
 **Error:**
+
 ```
 SDK location not found. Define a valid SDK location with an ANDROID_HOME
 environment variable or by setting sdk.dir in local.properties.
@@ -370,6 +418,7 @@ environment variable or by setting sdk.dir in local.properties.
 **Option 1 — Set `ANDROID_HOME` (recommended):**
 
 Find your SDK path:
+
 - Android Studio default on Windows: `C:\Users\<YourUsername>\AppData\Local\Android\Sdk`
 - Or check in Android Studio: **File → Settings → Appearance & Behavior → System Settings → Android SDK**
 

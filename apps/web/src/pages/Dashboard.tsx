@@ -1,13 +1,12 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import { MapView } from '../components/MapView';
-import { FilterOptions } from '../components/FilterPanel';
-import { ObservationDetails } from '../components/ObservationDetails';
 import { Header } from '../components/Header';
-import { DailyReportPopup } from '../components/DailyReportPopup';
 import {
   fetchObservations,
+  fetchObservationTypes,
   deleteObservation,
   deleteAllUserObservations,
+  type ObservationBounds,
 } from '../api/observations';
 import { banUser } from '../api/users';
 import { exportToCSV } from '../utils/csvExport';
@@ -15,47 +14,143 @@ import { Observation } from '../types/observation';
 import { toast } from 'sonner';
 import { useAuth } from '../contexts/AuthContext';
 import { LoginPage } from './LoginPage';
+import { DEFAULT_FILTER_OPTIONS, type FilterOptions } from '@waterways/shared';
+
+const ObservationDetails = lazy(() =>
+  import('../components/ObservationDetails').then((module) => ({
+    default: module.ObservationDetails,
+  }))
+);
+
+const DailyReportPopup = lazy(() =>
+  import('../components/DailyReportPopup').then((module) => ({
+    default: module.DailyReportPopup,
+  }))
+);
+
+function toUtcStartIso(dateString: string): string | undefined {
+  if (!dateString) {
+    return undefined;
+  }
+
+  const [year, month, day] = dateString.split('-').map((value) => Number.parseInt(value, 10));
+  if (!year || !month || !day) {
+    return undefined;
+  }
+
+  return new Date(Date.UTC(year, month - 1, day, 0, 0, 0, 0)).toISOString();
+}
+
+function toUtcNextDayStartIso(dateString: string): string | undefined {
+  if (!dateString) {
+    return undefined;
+  }
+
+  const [year, month, day] = dateString.split('-').map((value) => Number.parseInt(value, 10));
+  if (!year || !month || !day) {
+    return undefined;
+  }
+
+  return new Date(Date.UTC(year, month - 1, day + 1, 0, 0, 0, 0)).toISOString();
+}
 
 export function Dashboard() {
   const { user } = useAuth();
-  console.log('Dashboard auth user:', user);
+  const MIN_QUERY_ZOOM = 4;
+  const AGGREGATE_CLUSTER_MAX_ZOOM = 9;
+  const DETAILED_QUERY_LIMIT = 500;
+  const CACHE_TTL_MS = 60_000;
   const [showLogin, setShowLogin] = useState(false);
   const [observations, setObservations] = useState<Observation[]>([]);
-  const [, setLoading] = useState(true);
+  const [loading, setLoading] = useState(true);
+  const [observationTypes, setObservationTypes] = useState<string[]>([]);
+  const [mapBounds, setMapBounds] = useState<ObservationBounds | null>(null);
+  const [mapZoom, setMapZoom] = useState(4);
+  const [activeRequestLimit, setActiveRequestLimit] = useState(DETAILED_QUERY_LIMIT);
+  const [dataDisplayMode, setDataDisplayMode] = useState<'aggregate' | 'detailed'>('detailed');
+  const [isResultsTruncated, setIsResultsTruncated] = useState(false);
   const [bannedUsers, setBannedUsers] = useState<Set<string>>(new Set());
   const [filteredUserId, setFilteredUserId] = useState<string | null>(null);
-  const [filters, setFilters] = useState<FilterOptions>({
-    year: '',
-    month: '',
-    types: [],
-    keywords: '',
-    myProjects: 'all',
-  });
+  const [filters, setFilters] = useState<FilterOptions>(DEFAULT_FILTER_OPTIONS);
   const [selectedObservation, setSelectedObservation] = useState<Observation | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [dailyReportOpen, setDailyReportOpen] = useState(false);
 
-  // Load observations from Supabase
+  const observationsCacheRef = useRef<
+    Map<
+      string,
+      {
+        timestamp: number;
+        observations: Observation[];
+        isTruncated: boolean;
+        mode: 'aggregate' | 'detailed';
+        requestLimit: number;
+      }
+    >
+  >(new Map());
+
+  const getDetailedLimitForZoom = (): number => {
+    return DETAILED_QUERY_LIMIT;
+  };
+
+  const toFixedCoord = (value: number, digits: number): number => Number(value.toFixed(digits));
+
+  const getBoundsPrecision = (zoom: number): number => {
+    if (zoom <= 5) return 1;
+    if (zoom <= 8) return 2;
+    return 3;
+  };
+
+  const buildCacheKey = useCallback(
+    (
+      bounds: ObservationBounds,
+      zoom: number,
+      activeFilters: FilterOptions,
+      mode: 'aggregate' | 'detailed',
+      requestLimit: number
+    ): string => {
+      const precision = getBoundsPrecision(zoom);
+      const normalizedBounds = {
+        ne: [toFixedCoord(bounds.ne[0], precision), toFixedCoord(bounds.ne[1], precision)] as [
+          number,
+          number,
+        ],
+        sw: [toFixedCoord(bounds.sw[0], precision), toFixedCoord(bounds.sw[1], precision)] as [
+          number,
+          number,
+        ],
+      };
+
+      return JSON.stringify({
+        mode,
+        requestLimit,
+        precision,
+        bounds: normalizedBounds,
+        filters: {
+          dateFrom: activeFilters.dateFrom,
+          dateTo: activeFilters.dateTo,
+          types: [...activeFilters.types].sort(),
+          keywords: activeFilters.keywords.trim().toLowerCase(),
+          myProjects: activeFilters.myProjects,
+        },
+      });
+    },
+    []
+  );
+
+  // Load category list for the type filter
   useEffect(() => {
     let cancelled = false;
 
     (async () => {
       try {
-        setLoading(true);
-        const data = await fetchObservations();
-        console.log('Supabase observations:', data);
+        const data = await fetchObservationTypes();
 
         if (!cancelled) {
-          // Optional: fall back to mock data if nothing in DB
-          // setObservations(data.length ? data : mockObservations);
-          setObservations(data);
+          setObservationTypes(data);
         }
       } catch (err) {
-        console.error('Failed to load observations:', err);
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
+        console.error('Failed to load observation categories:', err);
       }
     })();
 
@@ -64,13 +159,117 @@ export function Dashboard() {
     };
   }, []);
 
+  // Load observations from Supabase using DB-side filtering
+  useEffect(() => {
+    if (!mapBounds) {
+      return;
+    }
+
+    if (mapZoom < MIN_QUERY_ZOOM) {
+      setObservations([]);
+      setActiveRequestLimit(DETAILED_QUERY_LIMIT);
+      setDataDisplayMode('detailed');
+      setIsResultsTruncated(false);
+      return;
+    }
+
+    let cancelled = false;
+
+    const timer = globalThis.setTimeout(() => {
+      (async () => {
+        try {
+          const requestMode: 'aggregate' | 'detailed' =
+            mapZoom <= AGGREGATE_CLUSTER_MAX_ZOOM ? 'aggregate' : 'detailed';
+          const requestLimit = getDetailedLimitForZoom();
+          const cacheKey = buildCacheKey(mapBounds, mapZoom, filters, requestMode, requestLimit);
+          const cached = observationsCacheRef.current.get(cacheKey);
+          const now = Date.now();
+
+          if (cached && now - cached.timestamp <= CACHE_TTL_MS) {
+            if (!cancelled) {
+              setObservations(cached.observations);
+              setIsResultsTruncated(cached.isTruncated);
+              setDataDisplayMode(cached.mode);
+              setActiveRequestLimit(cached.requestLimit);
+              setLoading(false);
+            }
+            return;
+          }
+
+          setLoading(true);
+          const commitResult = (
+            observationsToRender: Observation[],
+            totalCount: number,
+            finalHasMore: boolean,
+            mode: 'aggregate' | 'detailed',
+            finalRequestLimit: number
+          ) => {
+            if (cancelled) {
+              return;
+            }
+
+            const isStillTruncated = observationsToRender.length < totalCount || finalHasMore;
+
+            setObservations(observationsToRender);
+            setIsResultsTruncated(isStillTruncated);
+            setDataDisplayMode(mode);
+            setActiveRequestLimit(finalRequestLimit);
+
+            observationsCacheRef.current.set(cacheKey, {
+              timestamp: Date.now(),
+              observations: observationsToRender,
+              isTruncated: isStillTruncated,
+              mode,
+              requestLimit: finalRequestLimit,
+            });
+          };
+
+          const page = await fetchObservations({
+            bounds: mapBounds,
+            since: toUtcStartIso(filters.dateFrom),
+            until: toUtcNextDayStartIso(filters.dateTo),
+            types: filters.types,
+            keywords: filters.keywords,
+            projectId: filters.myProjects,
+            limit: requestLimit,
+            offset: 0,
+          });
+
+          const pageToRender = page;
+          const finalRequestLimit = requestLimit;
+          const observationsToRender = pageToRender.observations.slice(0, finalRequestLimit);
+          commitResult(
+            observationsToRender,
+            pageToRender.totalCount,
+            pageToRender.hasMore,
+            requestMode,
+            finalRequestLimit
+          );
+        } catch (err) {
+          console.error('Failed to load observations:', err);
+          if (!cancelled) {
+            setIsResultsTruncated(false);
+          }
+        } finally {
+          if (!cancelled) {
+            setLoading(false);
+          }
+        }
+      })();
+    }, 250);
+
+    return () => {
+      cancelled = true;
+      globalThis.clearTimeout(timer);
+    };
+  }, [mapBounds, filters, mapZoom, setLoading, buildCacheKey]);
+
   // Reset showLogin when user state changes
   useEffect(() => {
-    if (user) {
-      // schedule async to avoid synchronous setState inside effect
-      globalThis.setTimeout(() => setShowLogin(false), 0);
+    if (user && showLogin) {
+      setShowLogin(false);
     }
-  }, [user]);
+  }, [user, showLogin]);
 
   const handleAccountClick = () => {
     if (!user) {
@@ -133,14 +332,7 @@ export function Dashboard() {
     }
   };
 
-  // Get unique observation types
-  const observationTypes = useMemo(() => {
-    return Array.from(new Set(observations.map((obs) => obs.type))).sort();
-  }, [observations]);
-
-  // projects are provided via AuthContext on `user.projects`
-
-  // Filter observations based on current filters
+  // Keep admin-specific filters on the client side
   const filteredObservations = useMemo(() => {
     return observations.filter((obs) => {
       // Filter out banned users
@@ -153,68 +345,39 @@ export function Dashboard() {
         return false;
       }
 
-      // Project / My Projects filter
-      if (filters.myProjects === 'my' && user) {
-        const observerNameLower = obs.observerName.toLowerCase();
-        const userNameLower = user.name.toLowerCase();
-        if (!observerNameLower.includes(userNameLower)) {
-          return false;
-        }
-      } else if (
-        filters.myProjects &&
-        filters.myProjects !== 'all' &&
-        filters.myProjects !== 'my'
-      ) {
-        // filter by specific project name
-        if (obs.projectName !== filters.myProjects) {
-          return false;
-        }
-      }
-
-      // Year filter
-      if (filters.year && !obs.date.startsWith(filters.year)) {
-        return false;
-      }
-
-      // Month filter
-      if (filters.month) {
-        const obsMonth = obs.date.split('-')[1];
-        if (obsMonth !== filters.month) {
-          return false;
-        }
-      }
-
-      // Types filter (multiple selection)
-      if (filters.types.length > 0 && !filters.types.includes(obs.type)) {
-        return false;
-      }
-
-      // Keywords filter
-      if (filters.keywords) {
-        const keywords = filters.keywords.toLowerCase();
-        const searchableText = [
-          obs.observation,
-          obs.location.name,
-          obs.projectName,
-          obs.observerName,
-          ...obs.keywords,
-        ]
-          .join(' ')
-          .toLowerCase();
-
-        if (!searchableText.includes(keywords)) {
-          return false;
-        }
-      }
-
       return true;
     });
-  }, [observations, bannedUsers, filteredUserId, filters, user]);
+  }, [observations, bannedUsers, filteredUserId]);
 
-  const handleObservationClick = (observation: Observation) => {
+  const handleObservationClick = useCallback((observation: Observation) => {
     setSelectedObservation(observation);
     setDetailsOpen(true);
-  };
+  }, []);
+
+  const handleMapBoundsChange = useCallback((view: ObservationBounds & { zoom: number }) => {
+    setMapBounds({ ne: view.ne, sw: view.sw });
+    setMapZoom(view.zoom);
+  }, []);
+
+  const filteredUserName = useMemo(() => {
+    if (!filteredUserId) {
+      return undefined;
+    }
+
+    return observations.find((observation) => observation.userId === filteredUserId)?.observerName;
+  }, [filteredUserId, observations]);
+
+  const topMapAlertMessage = useMemo(() => {
+    if (!isResultsTruncated || loading || mapZoom < MIN_QUERY_ZOOM) {
+      return '';
+    }
+
+    if (dataDisplayMode === 'aggregate') {
+      return 'Many observations in view. Zoom in for detail.';
+    }
+
+    return `Showing first ${activeRequestLimit} observations. Zoom in or filter to see more.`;
+  }, [activeRequestLimit, dataDisplayMode, isResultsTruncated, loading, mapZoom]);
 
   const handleExportCSV = () => {
     exportToCSV(filteredObservations);
@@ -240,36 +403,40 @@ export function Dashboard() {
         filters={filters}
         onFilterChange={setFilters}
         observationTypes={observationTypes}
-        filteredCount={filteredObservations.length}
-        totalCount={observations.length}
+        mapAlertMessage={topMapAlertMessage}
         onExportCSV={handleExportCSV}
         onAccountClick={handleAccountClick}
         filteredUserId={filteredUserId}
-        filteredUserName={
-          filteredUserId
-            ? observations.find((o) => o.userId === filteredUserId)?.observerName
-            : undefined
-        }
+        filteredUserName={filteredUserName}
         onClearUserFilter={() => setFilteredUserId(null)}
         onDailyReportClick={() => setDailyReportOpen(true)}
         projects={user?.projects || []}
       />
 
       <main className="flex-1 relative overflow-hidden">
-        <MapView observations={filteredObservations} onObservationClick={handleObservationClick} />
+        <MapView
+          observations={filteredObservations}
+          onObservationClick={handleObservationClick}
+          onBoundsChange={handleMapBoundsChange}
+          loading={loading}
+          zoomTooLow={mapZoom < MIN_QUERY_ZOOM}
+          isTruncated={isResultsTruncated}
+        />
       </main>
 
-      <ObservationDetails
-        observation={selectedObservation}
-        open={detailsOpen}
-        onClose={() => setDetailsOpen(false)}
-        onDeleteObservation={handleDeleteObservation}
-        onDeleteAllUserObservations={handleDeleteAllUserObservations}
-        onFilterByUser={handleFilterByUser}
-        onBanUser={handleBanUser}
-      />
+      <Suspense fallback={null}>
+        <ObservationDetails
+          observation={selectedObservation}
+          open={detailsOpen}
+          onClose={() => setDetailsOpen(false)}
+          onDeleteObservation={handleDeleteObservation}
+          onDeleteAllUserObservations={handleDeleteAllUserObservations}
+          onFilterByUser={handleFilterByUser}
+          onBanUser={handleBanUser}
+        />
 
-      <DailyReportPopup open={dailyReportOpen} onClose={() => setDailyReportOpen(false)} />
+        <DailyReportPopup open={dailyReportOpen} onClose={() => setDailyReportOpen(false)} />
+      </Suspense>
     </div>
   );
 }
