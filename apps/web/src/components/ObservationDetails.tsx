@@ -11,6 +11,7 @@ interface ObservationDetailsProps {
   observation: Observation | null;
   open: boolean;
   onClose: () => void;
+  showBackdrop?: boolean;
   onDeleteObservation?: (observationId: string) => void;
   onDeleteAllUserObservations?: (userId: string) => void;
   onBanUser?: (userId: string) => void;
@@ -20,17 +21,18 @@ export function ObservationDetails({
   observation,
   open,
   onClose,
+  showBackdrop = false,
   onDeleteObservation,
   onDeleteAllUserObservations,
   onBanUser,
-}: ObservationDetailsProps) {
+}: Readonly<ObservationDetailsProps>) {
   const { user } = useAuth();
   const isAdmin = user?.isAdmin || false;
 
   if (!observation || !open) return null;
 
   const handleBanUser = () => {
-    if (window.confirm(`Are you sure you want to ban ${observation.observerName}?`)) {
+    if (globalThis.confirm(`Are you sure you want to ban ${observation.observerName}?`)) {
       onBanUser?.(observation.userId);
       // Only show the specific user banned toast
       toast.success(`User ${observation.observerName} has been banned`);
@@ -39,7 +41,7 @@ export function ObservationDetails({
   };
 
   const handleDeletePost = () => {
-    if (window.confirm('Are you sure you want to delete this observation?')) {
+    if (globalThis.confirm('Are you sure you want to delete this observation?')) {
       onDeleteObservation?.(observation.id);
       onClose();
     }
@@ -47,7 +49,7 @@ export function ObservationDetails({
 
   const handleDeleteAllUserPosts = () => {
     if (
-      window.confirm(
+      globalThis.confirm(
         `Are you sure you want to delete ALL observations by ${observation.observerName}? This action cannot be undone.`
       )
     ) {
@@ -59,17 +61,24 @@ export function ObservationDetails({
   return (
     <>
       {/* Backdrop */}
-      <div className="fixed inset-0 bg-black/50 z-[1000]" onClick={onClose} />
+      {showBackdrop && (
+        <button
+          type="button"
+          aria-label="Close observation details"
+          className="fixed inset-0 bg-black/50 z-[1000]"
+          onClick={onClose}
+        />
+      )}
 
       {/* Side panel */}
-      <div className="fixed left-4 top-4 bottom-4 w-[400px] bg-white rounded-lg shadow-2xl z-[1001] flex flex-col">
+      <div
+        data-observation-details-panel="true"
+        className="fixed left-4 top-4 bottom-4 w-[400px] bg-white rounded-lg shadow-2xl z-[1001] flex flex-col"
+      >
         {/* Header */}
         <div className="flex items-start justify-between p-4 border-b border-gray-200">
           <div className="flex-1">
-            <h2 className="font-semibold text-lg text-neutral-950">{observation.location.name}</h2>
-            <p className="text-sm text-muted-foreground mt-1">
-              {observation.type} recorded by {observation.observerName}
-            </p>
+            <h2 className="font-semibold text-lg text-neutral-950">{observation.type}</h2>
           </div>
           <button
             onClick={onClose}
@@ -133,7 +142,15 @@ export function ObservationDetails({
               <Calendar className="size-4 mt-0.5 text-muted-foreground shrink-0" />
               <div>
                 <p className="text-sm text-muted-foreground">Date</p>
-                <p className="text-sm">{observation.date}</p>
+                <p className="text-sm">
+                  {(() => {
+                    const dateObj = new Date(observation.createdAt);
+                    const month = dateObj.getUTCMonth() + 1;
+                    const day = dateObj.getUTCDate();
+                    const year = dateObj.getUTCFullYear();
+                    return `${month}/${day}/${year}`;
+                  })()}
+                </p>
               </div>
             </div>
 
@@ -141,7 +158,14 @@ export function ObservationDetails({
               <Clock className="size-4 mt-0.5 text-muted-foreground shrink-0" />
               <div>
                 <p className="text-sm text-muted-foreground">Time</p>
-                <p className="text-sm">{observation.timestamp}</p>
+                <p className="text-sm">
+                  {(() => {
+                    const dateObj = new Date(observation.createdAt);
+                    const hours = String(dateObj.getUTCHours()).padStart(2, '0');
+                    const minutes = String(dateObj.getUTCMinutes()).padStart(2, '0');
+                    return `${hours}:${minutes} UTC`;
+                  })()}
+                </p>
               </div>
             </div>
 
@@ -157,8 +181,7 @@ export function ObservationDetails({
               <MapPin className="size-4 mt-0.5 text-muted-foreground shrink-0" />
               <div>
                 <p className="text-sm text-muted-foreground">Location</p>
-                <p className="text-sm">{observation.location.name}</p>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm">
                   {observation.location.lat.toFixed(4)}, {observation.location.lng.toFixed(4)}
                 </p>
               </div>
@@ -167,13 +190,16 @@ export function ObservationDetails({
 
           <Separator />
 
-          <div>
-            <h3 className="font-medium mb-2">Project</h3>
-            <p className="text-sm">{observation.projectName}</p>
-          </div>
+          {observation.projectName &&
+            observation.projectName.toLowerCase() !== 'untitled project' && (
+              <div>
+                <h3 className="font-medium mb-2">Project</h3>
+                <p className="text-sm">{observation.projectName}</p>
+              </div>
+            )}
 
           <div>
-            <h3 className="font-medium mb-2">Observation</h3>
+            <h3 className="font-medium mb-2">Description</h3>
             <p className="text-sm">{observation.observation}</p>
           </div>
 
@@ -183,7 +209,7 @@ export function ObservationDetails({
               <div className="space-y-2">
                 {observation.photos.map((photo, index) => (
                   <ImageWithFallback
-                    key={index}
+                    key={`${photo}-${index}`}
                     src={photo}
                     alt={`Observation photo ${index + 1}`}
                     className="rounded-lg object-cover w-full h-48"
@@ -197,8 +223,8 @@ export function ObservationDetails({
             <div>
               <h3 className="font-medium mb-2">Videos</h3>
               <div className="space-y-2">
-                {observation.videos.map((_, index) => (
-                  <div key={index} className="text-sm text-muted-foreground">
+                {observation.videos.map((video, index) => (
+                  <div key={`${video}-${index}`} className="text-sm text-muted-foreground">
                     Video clip {index + 1}
                   </div>
                 ))}
