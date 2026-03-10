@@ -101,7 +101,7 @@ export const DraftJourneysProvider: React.FC<PropsWithChildren> = ({ children })
   const getDraftByTripId = async (tripId: string): Promise<JourneyDraft> => {
     // Check for existing draft to preserve metadata (createdAt, projectId, status)
     const existingDraft = drafts.find((d) => d.id === tripId);
-    
+
     // Always reload observations from database to get fresh transcriptions
     const rows = await getObservationsByTripId(tripId);
 
@@ -117,7 +117,7 @@ export const DraftJourneysProvider: React.FC<PropsWithChildren> = ({ children })
         }
 
         // Check if this observation was manually edited in the existing draft
-        const existingObs = existingDraft?.observations.find(o => o.id === row.id);
+        const existingObs = existingDraft?.observations.find((o) => o.id === row.id);
         const wasManuallyEdited = existingObs?.manuallyEdited ?? false;
 
         return {
@@ -125,9 +125,10 @@ export const DraftJourneysProvider: React.FC<PropsWithChildren> = ({ children })
           time: new Date(row.created_at).toLocaleString(),
           location: `${row.latitude}, ${row.longitude}`,
           // Use database transcription, or keep manually edited description
-          description: wasManuallyEdited && existingObs?.description 
-            ? existingObs.description 
-            : (row.observation ?? ''),
+          description:
+            wasManuallyEdited && existingObs?.description
+              ? existingObs.description
+              : (row.observation ?? ''),
           tags: row.category_id ? [row.category_id] : [],
           hasAudio: !!row.audio_media_id,
           hasMedia: !!entry || !!row.local_media_id,
@@ -136,12 +137,11 @@ export const DraftJourneysProvider: React.FC<PropsWithChildren> = ({ children })
           mediaFilePath: mediaFilePath,
           status: 'Offline',
           // Preserve manual edits
-          category: wasManuallyEdited && existingObs?.category 
-            ? existingObs.category 
-            : (row.category_id ?? null),
-          keyword: wasManuallyEdited && existingObs?.keyword 
-            ? existingObs.keyword 
-            : null,
+          category:
+            wasManuallyEdited && existingObs?.category
+              ? existingObs.category
+              : (row.category_id ?? null),
+          keyword: wasManuallyEdited && existingObs?.keyword ? existingObs.keyword : null,
           manuallyEdited: wasManuallyEdited,
         };
       })
