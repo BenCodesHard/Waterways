@@ -163,10 +163,10 @@ export default function JourneyScreen({ tripId }: JourneyScreenProps) {
       }
 
       // FIXED: Don't log "No speech detected" errors - these are normal during silent periods
-      const isNoSpeechError = 
-        error.message?.includes('1110') || 
+      const isNoSpeechError =
+        error.message?.includes('1110') ||
         error.message?.toLowerCase().includes('no speech detected');
-      
+
       if (isNoSpeechError) {
         // Silent period - not a real error
         return;

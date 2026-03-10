@@ -25,7 +25,7 @@ export interface IncompleteTrip {
  * Check if there's an incomplete trip (active journey with no end_time)
  * This runs on app launch to detect force stops
  * Trip stays in recovery state until user takes action
- * 
+ *
  * IMPORTANT: Returns null if trip has 0 observations (empty journey)
  */
 export async function checkForIncompleteTrip(): Promise<IncompleteTrip | null> {
@@ -101,15 +101,15 @@ export async function checkForIncompleteTrip(): Promise<IncompleteTrip | null> {
     // CRITICAL CHECK: Don't recover empty journeys (0 observations)
     if (observationCount === 0) {
       console.log('[TripRecovery] ❌ Trip has 0 observations - discarding empty journey');
-      
+
       // Delete the empty trip
       await db.runAsync('DELETE FROM trips WHERE id = ?', [trip.id]);
-      
+
       // Clear storage
       await AsyncStorage.removeItem(ACTIVE_TRIP_KEY);
       await AsyncStorage.removeItem(LAST_SAVE_KEY);
       await AsyncStorage.removeItem(APP_STATE_KEY);
-      
+
       console.log('[TripRecovery] Empty journey cleaned up');
       return null;
     }

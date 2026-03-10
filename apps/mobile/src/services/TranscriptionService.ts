@@ -41,7 +41,7 @@ function guessMimeType(path: string): string {
  */
 function isWhisperDefaultResponse(text: string): boolean {
   const normalized = text.trim().toLowerCase();
-  
+
   // Common Whisper default responses when no speech is detected
   const defaults = [
     'thanks for watching',
@@ -51,9 +51,9 @@ function isWhisperDefaultResponse(text: string): boolean {
     'like and subscribe',
     'please subscribe',
     'thank you.',
-    '',  // Empty string
+    '', // Empty string
   ];
-  
+
   return defaults.includes(normalized);
 }
 
@@ -125,7 +125,7 @@ export async function transcribeTripAudio(tripId: string): Promise<void> {
       }
 
       const rawTranscript = (data?.text ?? '').trim();
-      
+
       // FIXED: Replace Whisper default responses with "No speech detected"
       const transcript = isWhisperDefaultResponse(rawTranscript)
         ? 'No speech detected'

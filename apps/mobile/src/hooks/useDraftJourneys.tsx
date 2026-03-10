@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, PropsWithChildren, useMemo } from 'react';
+import React, { createContext, useContext, useState, PropsWithChildren } from 'react';
 import type { Observation } from '../components/ObservationCard';
 import { getObservationsByTripId } from '../database/ObservationManager';
 import { cancelDraftReminder, scheduleDraftReminder } from '../services/DraftReminderService';
@@ -150,17 +150,15 @@ export const DraftJourneysProvider: React.FC<PropsWithChildren> = ({ children })
     });
   };
 
-  const value: DraftJourneysContextValue = useMemo(
-    () => ({
-      drafts,
-      saveDraft,
-      getDraftByTripId,
-      markObservationHasMedia,
-      submitDraft,
-      loadPendingDrafts,
-    }),
-    [drafts]
-  );
+  // FIXED: Removed useMemo - not needed since functions aren't memoized with useCallback
+  const value: DraftJourneysContextValue = {
+    drafts,
+    saveDraft,
+    getDraftByTripId,
+    markObservationHasMedia,
+    submitDraft,
+    loadPendingDrafts,
+  };
 
   return <DraftJourneysContext.Provider value={value}>{children}</DraftJourneysContext.Provider>;
 };

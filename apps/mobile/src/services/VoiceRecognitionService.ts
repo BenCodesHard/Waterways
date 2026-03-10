@@ -321,7 +321,7 @@ class VoiceRecognitionService {
 
     // Try to parse error code as number
     const code = typeof errorCode === 'string' ? parseInt(errorCode, 10) : errorCode;
-    
+
     // If parsing failed (NaN), it's likely a string code like "recognition_fail"
     if (typeof code === 'number' && isNaN(code)) {
       // Treat unknown string codes as recoverable by default
