@@ -190,7 +190,7 @@ export default function JourneyScreen({ tripId }: JourneyScreenProps) {
 
   useFocusEffect(
     useCallback(() => {
-      const shouldEnableWakeWord = Platform.OS === 'android' && !isExpoGo() && wakeWord.isAvailable;
+      const shouldEnableWakeWord = !isExpoGo() && wakeWord.isAvailable;
 
       if (!shouldEnableWakeWord) {
         setWakeWordEnabled(false);
@@ -464,7 +464,7 @@ export default function JourneyScreen({ tripId }: JourneyScreenProps) {
   }, [tripId, router, endingJourney]);
 
   const obsCount = observations.length;
-  const shouldRenderWakeWordStatus = Platform.OS === 'android';
+  const shouldRenderWakeWordStatus = true;
   const wakeWordStatusText = isExpoGo()
     ? 'Wake word disabled in Expo Go'
     : recordingCountdown > 0
