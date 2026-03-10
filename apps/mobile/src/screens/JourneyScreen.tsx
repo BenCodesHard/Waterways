@@ -5,9 +5,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { RecentObservationItem } from '../components/RecentObservationItem';
 import { createJourneyScreenStyles } from '../styles/JourneyScreen.styles';
 
-import { updateTripById } from '../database/TripManager';
+import { updateTripById, getTripById } from '../database/TripManager';
 import { getObservationsByTripId } from '../database/ObservationManager';
-import { getTripById } from '../database/TripManager';
 
 import { getCurrentUserId } from '../services/AuthService';
 import { getCurrentCoordinates, stopLocationTracking } from '../services/LocationService';
@@ -159,9 +158,21 @@ export default function JourneyScreen({ tripId }: JourneyScreenProps) {
       startObservationRecording();
     },
     onError: (error) => {
-      if (!error.isRecoverable) {
-        console.error('[JourneyScreen] Wake word error:', error);
+      if (error.isRecoverable) {
+        return;
       }
+
+      // FIXED: Don't log "No speech detected" errors - these are normal during silent periods
+      const isNoSpeechError = 
+        error.message?.includes('1110') || 
+        error.message?.toLowerCase().includes('no speech detected');
+      
+      if (isNoSpeechError) {
+        // Silent period - not a real error
+        return;
+      }
+
+      console.error('[JourneyScreen] Wake word error:', error);
     },
     onStateChange: () => {
       // State changes handled internally
@@ -190,7 +201,7 @@ export default function JourneyScreen({ tripId }: JourneyScreenProps) {
 
   useFocusEffect(
     useCallback(() => {
-      const shouldEnableWakeWord = Platform.OS === 'android' && !isExpoGo() && wakeWord.isAvailable;
+      const shouldEnableWakeWord = !isExpoGo() && wakeWord.isAvailable;
 
       if (!shouldEnableWakeWord) {
         setWakeWordEnabled(false);
@@ -464,7 +475,7 @@ export default function JourneyScreen({ tripId }: JourneyScreenProps) {
   }, [tripId, router, endingJourney]);
 
   const obsCount = observations.length;
-  const shouldRenderWakeWordStatus = Platform.OS === 'android';
+  const shouldRenderWakeWordStatus = true;
   const wakeWordStatusText = isExpoGo()
     ? 'Wake word disabled in Expo Go'
     : recordingCountdown > 0

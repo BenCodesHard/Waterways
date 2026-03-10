@@ -1,14 +1,7 @@
-import React, { createContext, useContext, useState, PropsWithChildren } from 'react';
+import React, { createContext, useContext, useState, PropsWithChildren, useMemo } from 'react';
 import type { Observation } from '../components/ObservationCard';
 import { getObservationsByTripId } from '../database/ObservationManager';
-
-import {
-  cancelDraftReminder,
-  cancelDraftRemindersForTrips,
-  scheduleDraftReminder,
-} from '../services/DraftReminderService';
-
-import { getMediaById } from '../database/MediaManager';
+import { cancelDraftReminder, scheduleDraftReminder } from '../services/DraftReminderService';
 import { SyncStatus } from '../database/SyncStatus';
 import { getTripsBySyncStatus, updateTripById } from '../database/TripManager';
 import { syncTrip } from '../database/SyncManager';
@@ -19,11 +12,6 @@ export interface JourneyDraft {
   status: SyncStatus;
   observations: Observation[];
   projectId: string | null;
-}
-
-interface MediaEntry {
-  secondsElapsed: number;
-  mediaType: 'photo' | 'video';
 }
 
 interface DraftJourneysContextValue {
@@ -68,10 +56,6 @@ const DraftJourneysContext = createContext<DraftJourneysContextValue | null>(nul
 export const DraftJourneysProvider: React.FC<PropsWithChildren> = ({ children }) => {
   const [drafts, setDrafts] = useState<JourneyDraft[]>([]);
 
-  const [mediaObservationMap, setMediaObservationMap] = useState<Map<string, MediaEntry>>(
-    new Map()
-  );
-
   const saveDraft = async (draft: JourneyDraft) => {
     // Add or update the draft in the list in memory
     setDrafts((prev) => {
@@ -104,83 +88,24 @@ export const DraftJourneysProvider: React.FC<PropsWithChildren> = ({ children })
     });
   };
 
-  const clearDrafts = () => {
-    const ids = drafts.map((journey) => journey.id);
-    setDrafts([]);
-    void cancelDraftRemindersForTrips(ids).catch((error) => {
-      console.warn('[DraftReminder] Failed to cancel reminders:', error);
-    });
-  };
-
-  const getDraftById = (id: string) => drafts.find((journey) => journey.id === id);
-
   const markObservationHasMedia = (
-    observationId: string,
-    secondsElapsed: number,
-    mediaType: 'photo' | 'video'
+    _observationId: string,
+    _secondsElapsed: number,
+    _mediaType: 'photo' | 'video'
   ) => {
-    setMediaObservationMap((prev) =>
-      new Map(prev).set(observationId, { secondsElapsed, mediaType })
-    );
+    // Note: Currently unused but kept for API compatibility
+    // If needed in future, store in state
   };
 
   const getDraftByTripId = async (tripId: string): Promise<JourneyDraft> => {
-    // Check for existing draft to preserve metadata (createdAt, projectId, status)
+    // Check for existing draft in memory first
     const existingDraft = drafts.find((d) => d.id === tripId);
+    if (existingDraft) {
+      return existingDraft;
+    }
 
-    // Always reload observations from database to get fresh transcriptions
-    const rows = await getObservationsByTripId(tripId);
-
-    const draftObservations: Observation[] = await Promise.all(
-      rows.map(async (row) => {
-        const entry = mediaObservationMap.get(row.id);
-
-        // Fetch media file path from database if local_media_id exists
-        let mediaFilePath: string | null = null;
-        if (row.local_media_id) {
-          const mediaRecord = await getMediaById(row.local_media_id);
-          mediaFilePath = mediaRecord?.local_file_path ?? null;
-        }
-
-        // Check if this observation was manually edited in the existing draft
-        const existingObs = existingDraft?.observations.find((o) => o.id === row.id);
-        const wasManuallyEdited = existingObs?.manuallyEdited ?? false;
-
-        return {
-          id: row.id,
-          time: new Date(row.created_at).toLocaleString(),
-          location: `${row.latitude}, ${row.longitude}`,
-          // Use database transcription, or keep manually edited description
-          description:
-            wasManuallyEdited && existingObs?.description
-              ? existingObs.description
-              : (row.observation ?? ''),
-          tags: row.category_id ? [row.category_id] : [],
-          hasAudio: !!row.audio_media_id,
-          hasMedia: !!entry || !!row.local_media_id,
-          mediaType: entry?.mediaType ?? null,
-          mediaTimestamp: entry?.secondsElapsed ?? null,
-          mediaFilePath: mediaFilePath,
-          status: 'Offline',
-          // Preserve manual edits
-          category:
-            wasManuallyEdited && existingObs?.category
-              ? existingObs.category
-              : (row.category_id ?? null),
-          keyword: wasManuallyEdited && existingObs?.keyword ? existingObs.keyword : null,
-          manuallyEdited: wasManuallyEdited,
-        };
-      })
-    );
-
-    const draft: JourneyDraft = {
-      id: tripId,
-      createdAt: existingDraft?.createdAt ?? Date.now(),
-      status: existingDraft?.status ?? 'draft',
-      observations: draftObservations,
-      projectId: existingDraft?.projectId ?? null,
-    };
-
+    // If not in memory, fetch from database
+    const draft = await mapTripDataToJourneyDraftInterface(tripId);
     return draft;
   };
 
@@ -198,26 +123,44 @@ export const DraftJourneysProvider: React.FC<PropsWithChildren> = ({ children })
   const loadPendingDrafts = async () => {
     const draftedTrips = await getTripsBySyncStatus(SyncStatus.DRAFTED);
 
-    // Update the drafts list with any pending drafts
+    // FIXED: Load all drafts and merge, preventing duplicates
+    const newDrafts: JourneyDraft[] = [];
+
     for (const trip of draftedTrips) {
-      const alreadyInDrafts = drafts.some((d) => d.id === trip.id);
-      if (!alreadyInDrafts) {
-        const mappedDraft = await mapTripDataToJourneyDraftInterface(trip.id);
-        if (mappedDraft) {
-          setDrafts((prev) => [...prev, mappedDraft]);
-        }
+      const mappedDraft = await mapTripDataToJourneyDraftInterface(trip.id);
+      if (mappedDraft) {
+        newDrafts.push(mappedDraft);
       }
     }
+
+    // Update state with unique drafts (use Map to prevent duplicates by ID)
+    setDrafts((prevDrafts) => {
+      // Create a Map of existing drafts by ID (preserves in-memory edits)
+      const draftMap = new Map(prevDrafts.map((d) => [d.id, d]));
+
+      // Add new drafts from database (only if not already in memory)
+      newDrafts.forEach((draft) => {
+        if (!draftMap.has(draft.id)) {
+          draftMap.set(draft.id, draft);
+        }
+      });
+
+      // Return unique drafts as array
+      return Array.from(draftMap.values());
+    });
   };
 
-  const value: DraftJourneysContextValue = {
-    drafts,
-    saveDraft,
-    getDraftByTripId,
-    markObservationHasMedia,
-    submitDraft,
-    loadPendingDrafts,
-  };
+  const value: DraftJourneysContextValue = useMemo(
+    () => ({
+      drafts,
+      saveDraft,
+      getDraftByTripId,
+      markObservationHasMedia,
+      submitDraft,
+      loadPendingDrafts,
+    }),
+    [drafts]
+  );
 
   return <DraftJourneysContext.Provider value={value}>{children}</DraftJourneysContext.Provider>;
 };

@@ -126,7 +126,7 @@ const ObservationCard: React.FC<ObservationCardProps> = ({ observation, onEdit }
   const sharedStyles = useMemo(() => createSharedStyles(colors), [colors]);
   const { time, location, description, tags, status } = observation;
 
-   const [photoModalVisible, setPhotoModalVisible] = useState(false);
+  const [photoModalVisible, setPhotoModalVisible] = useState(false);
 
   const hasValidMedia = observation.hasMedia === true && !!observation.mediaFilePath;
   const mediaUri = hasValidMedia ? ensureUri(observation.mediaFilePath as string) : null;
@@ -134,7 +134,7 @@ const ObservationCard: React.FC<ObservationCardProps> = ({ observation, onEdit }
   const isPhoto = observation.mediaType === 'photo';
   const isVideo = observation.mediaType === 'video';
 
-    function getCategoryColor(cat: string): string {
+  function getCategoryColor(cat: string): string {
     const category = Object.entries(CATEGORIES).find(
       ([key]) => key.toLowerCase() === cat.toLowerCase()
     );
