@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { ScrollView, View, Text, TouchableOpacity } from 'react-native';
+import { View, Text, TouchableOpacity } from 'react-native';
 import { createHomeScreenStyles } from '../styles/HomeScreen.styles';
 import { useTheme } from '../contexts/ThemeContext';
 
@@ -9,20 +9,13 @@ export interface HomeScreenProps {
   onViewDrafts: () => void;
 }
 
-const HomeScreen: React.FC<HomeScreenProps> = ({
-  onStartJourney,
-  onViewRecordings,
-  onViewDrafts,
-}) => {
+function HomeScreen({ onStartJourney, onViewRecordings, onViewDrafts }: HomeScreenProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => createHomeScreenStyles(colors), [colors]);
 
   return (
     <View style={styles.root}>
-      <ScrollView
-        contentContainerStyle={styles.contentWrapper}
-        showsVerticalScrollIndicator={false}
-      >
+      <View style={styles.contentWrapper}>
         <Text style={styles.title}>Welcome to WaDE</Text>
         <Text style={styles.subtitle}>Track and explore waterway deltas</Text>
 
@@ -58,9 +51,9 @@ const HomeScreen: React.FC<HomeScreenProps> = ({
             <Text style={styles.cardSubtitle}>Review and submit saved journeys</Text>
           </View>
         </TouchableOpacity>
-      </ScrollView>
+      </View>
     </View>
   );
-};
+}
 
 export default HomeScreen;

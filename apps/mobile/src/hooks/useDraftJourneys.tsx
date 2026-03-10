@@ -1,9 +1,16 @@
-import React, { createContext, useContext, useState, PropsWithChildren } from 'react';
+import React, {
+  createContext,
+  useContext,
+  useState,
+  PropsWithChildren,
+  useCallback,
+  useMemo,
+} from 'react';
 import type { Observation } from '../components/ObservationCard';
 import { getObservationsByTripId } from '../database/ObservationManager';
 import { cancelDraftReminder, scheduleDraftReminder } from '../services/DraftReminderService';
 import { SyncStatus } from '../database/SyncStatus';
-import { getTripsBySyncStatus, updateTripById } from '../database/TripManager';
+import { getTripsBySyncStatus, getTripById, updateTripById } from '../database/TripManager';
 import { syncTrip } from '../database/SyncManager';
 
 export interface JourneyDraft {
@@ -16,7 +23,7 @@ export interface JourneyDraft {
 
 interface DraftJourneysContextValue {
   drafts: JourneyDraft[];
-  saveDraft: (draft: JourneyDraft) => void;
+  saveDraft: (draft: JourneyDraft) => Promise<void>;
   submitDraft: (draft: JourneyDraft) => Promise<void>;
   loadPendingDrafts: () => Promise<void>;
   getDraftByTripId: (tripId: string) => Promise<JourneyDraft>;
@@ -28,6 +35,11 @@ interface DraftJourneysContextValue {
 }
 
 async function mapTripDataToJourneyDraftInterface(tripId: string): Promise<JourneyDraft> {
+  // FIXED: Fetch trip to get project_id and created_at
+  const trip = await getTripById(tripId);
+
+  console.log('[DraftJourneys] Loading draft:', tripId, 'with project_id:', trip?.project_id);
+
   // Fetch observations for the trip
   const observationRows = await getObservationsByTripId(tripId);
 
@@ -44,10 +56,10 @@ async function mapTripDataToJourneyDraftInterface(tripId: string): Promise<Journ
 
   return {
     id: tripId,
-    createdAt: Date.now(),
+    createdAt: trip?.created_at ?? Date.now(),
     status: SyncStatus.DRAFTED,
     observations: draftObservations,
-    projectId: null,
+    projectId: trip?.project_id ?? null, // FIXED: Load project_id from database
   };
 }
 
@@ -55,72 +67,134 @@ const DraftJourneysContext = createContext<DraftJourneysContextValue | null>(nul
 
 export const DraftJourneysProvider: React.FC<PropsWithChildren> = ({ children }) => {
   const [drafts, setDrafts] = useState<JourneyDraft[]>([]);
+  // Track which drafts already have notifications scheduled
+  const [notificationScheduledForIds] = useState<Set<string>>(new Set());
 
-  const saveDraft = async (draft: JourneyDraft) => {
-    // Add or update the draft in the list in memory
-    setDrafts((prev) => {
-      const index = prev.findIndex((j) => j.id === draft.id);
-      if (index === -1) {
-        return [...prev, draft];
+  // FIXED: Wrap saveDraft in useCallback to prevent recreating on every render
+  const saveDraft = useCallback(
+    async (draft: JourneyDraft) => {
+      // Check if this is a new draft (not already in state)
+      setDrafts((prevDrafts) => {
+        const existingDraft = prevDrafts.find((d) => d.id === draft.id);
+        const isNewDraft = !existingDraft;
+
+        // FIXED: Check if draft actually changed before saving to database
+        const hasChanges =
+          isNewDraft ||
+          (existingDraft &&
+            (existingDraft.projectId !== draft.projectId ||
+              existingDraft.status !== draft.status ||
+              existingDraft.observations.length !== draft.observations.length));
+
+        // FIXED: Only schedule notification when draft is first created
+        if (isNewDraft && draft.status === SyncStatus.DRAFTED) {
+          const createdAt = draft.createdAt > 0 ? draft.createdAt : Date.now();
+
+          // Only schedule if we haven't already scheduled for this ID
+          if (!notificationScheduledForIds.has(draft.id)) {
+            notificationScheduledForIds.add(draft.id);
+
+            void scheduleDraftReminder(draft.id, createdAt).catch((error) => {
+              console.warn('[DraftReminder] Failed to schedule reminder:', error);
+              // Remove from set if scheduling failed so we can retry
+              notificationScheduledForIds.delete(draft.id);
+            });
+          }
+        }
+
+        // CRITICAL FIX: If draft is REVIEWED or SYNCED, cancel notification and remove from array
+        if (draft.status === SyncStatus.REVIEWED || draft.status === SyncStatus.SYNCED) {
+          console.log('[DraftJourneys] Removing submitted/synced draft from array:', draft.id);
+          void cancelDraftReminder(draft.id).catch((error) => {
+            console.warn('[DraftReminder] Failed to cancel reminder:', error);
+          });
+          notificationScheduledForIds.delete(draft.id);
+
+          // Remove from array
+          return prevDrafts.filter((d) => d.id !== draft.id);
+        }
+
+        // FIXED: Only update database if something actually changed
+        if (hasChanges) {
+          console.log(
+            '[DraftJourneys] Saving draft to database:',
+            draft.id,
+            'with project_id:',
+            draft.projectId,
+            'status:',
+            draft.status
+          );
+          void updateTripById(draft.id, {
+            project_id: draft.projectId,
+            sync_status: draft.status, // ✅ Use actual status, not hardcoded DRAFTED!
+          });
+        } else {
+          console.log('[DraftJourneys] No changes detected, skipping database save:', draft.id);
+        }
+
+        // Update the drafts array (for DRAFTED status only at this point)
+        const index = prevDrafts.findIndex((j) => j.id === draft.id);
+        if (index === -1) {
+          return [...prevDrafts, draft];
+        }
+        const next = [...prevDrafts];
+        next[index] = draft;
+        return next;
+      });
+    },
+    [notificationScheduledForIds]
+  );
+
+  const markObservationHasMedia = useCallback(
+    (_observationId: string, _secondsElapsed: number, _mediaType: 'photo' | 'video') => {
+      // Note: Currently unused but kept for API compatibility
+    },
+    []
+  );
+
+  // FIXED: Wrap getDraftByTripId in useCallback
+  const getDraftByTripId = useCallback(
+    async (tripId: string): Promise<JourneyDraft> => {
+      // Check for existing draft in memory first
+      const existingDraft = drafts.find((d) => d.id === tripId);
+      if (existingDraft) {
+        return existingDraft;
       }
-      const next = [...prev];
-      next[index] = draft;
-      return next;
+
+      // If not in memory, fetch from database
+      const draft = await mapTripDataToJourneyDraftInterface(tripId);
+      return draft;
+    },
+    [drafts]
+  );
+
+  // FIXED: Wrap submitDraft in useCallback
+  const submitDraft = useCallback(async (draft: JourneyDraft) => {
+    console.log('[DraftJourneys] Submitting draft:', draft.id, 'with project_id:', draft.projectId);
+
+    // FIXED: Cancel the draft reminder before submitting
+    await cancelDraftReminder(draft.id).catch((error) => {
+      console.warn('[DraftReminder] Failed to cancel reminder before submit:', error);
     });
 
-    if (draft.status === SyncStatus.DRAFTED) {
-      const createdAt = draft.createdAt > 0 ? draft.createdAt : Date.now();
-      void scheduleDraftReminder(draft.id, createdAt).catch((error) => {
-        console.warn('[DraftReminder] Failed to schedule reminder:', error);
-      });
-    } else {
-      void cancelDraftReminder(draft.id).catch((error) => {
-        console.warn('[DraftReminder] Failed to cancel reminder:', error);
-      });
-    }
-
-    // Update it to the database as well
+    // CRITICAL FIX: Save project_id to the trip before syncing
     await updateTripById(draft.id, {
-      sync_status: SyncStatus.DRAFTED,
-    });
-    void cancelDraftReminder(draft.id).catch((error) => {
-      console.warn('[DraftReminder] Failed to cancel reminder:', error);
-    });
-  };
-
-  const markObservationHasMedia = (
-    _observationId: string,
-    _secondsElapsed: number,
-    _mediaType: 'photo' | 'video'
-  ) => {
-    // Note: Currently unused but kept for API compatibility
-    // If needed in future, store in state
-  };
-
-  const getDraftByTripId = async (tripId: string): Promise<JourneyDraft> => {
-    // Check for existing draft in memory first
-    const existingDraft = drafts.find((d) => d.id === tripId);
-    if (existingDraft) {
-      return existingDraft;
-    }
-
-    // If not in memory, fetch from database
-    const draft = await mapTripDataToJourneyDraftInterface(tripId);
-    return draft;
-  };
-
-  const submitDraft = async (draft: JourneyDraft) => {
-    // Trigger the trip sync and then remove the draft
-    await updateTripById(draft.id, {
+      project_id: draft.projectId,
       sync_status: SyncStatus.REVIEWED,
     });
+
+    console.log('[DraftJourneys] Updated trip with project_id, starting sync...');
+
+    // Trigger the trip sync
     syncTrip(draft.id);
 
     // Remove the draft from the memory draft list
     setDrafts((prev) => prev.filter((d) => d.id !== draft.id));
-  };
+  }, []);
 
-  const loadPendingDrafts = async () => {
+  // FIXED: Wrap loadPendingDrafts in useCallback - THIS IS THE KEY FIX
+  const loadPendingDrafts = useCallback(async () => {
+    console.log('[DraftJourneys] Loading pending drafts from database');
     const draftedTrips = await getTripsBySyncStatus(SyncStatus.DRAFTED);
 
     // FIXED: Load all drafts and merge, preventing duplicates
@@ -135,30 +209,44 @@ export const DraftJourneysProvider: React.FC<PropsWithChildren> = ({ children })
 
     // Update state with unique drafts (use Map to prevent duplicates by ID)
     setDrafts((prevDrafts) => {
+      // FIXED: Remove any drafts that are no longer DRAFTED in the database
+      const stillDrafted = prevDrafts.filter(
+        (d) => d.status === SyncStatus.DRAFTED && newDrafts.some((nd) => nd.id === d.id)
+      );
+
       // Create a Map of existing drafts by ID (preserves in-memory edits)
-      const draftMap = new Map(prevDrafts.map((d) => [d.id, d]));
+      const draftMap = new Map(stillDrafted.map((d) => [d.id, d]));
 
       // Add new drafts from database (only if not already in memory)
       newDrafts.forEach((draft) => {
         if (!draftMap.has(draft.id)) {
           draftMap.set(draft.id, draft);
+
+          // Schedule notification for drafts loaded from database
+          const createdAt = draft.createdAt > 0 ? draft.createdAt : Date.now();
+          void scheduleDraftReminder(draft.id, createdAt).catch((error) => {
+            console.warn('[DraftReminder] Failed to schedule reminder on load:', error);
+          });
         }
       });
 
       // Return unique drafts as array
       return Array.from(draftMap.values());
     });
-  };
+  }, []);
 
-  // FIXED: Removed useMemo - not needed since functions aren't memoized with useCallback
-  const value: DraftJourneysContextValue = {
-    drafts,
-    saveDraft,
-    getDraftByTripId,
-    markObservationHasMedia,
-    submitDraft,
-    loadPendingDrafts,
-  };
+  // FIXED: Wrap value in useMemo to prevent recreating on every render
+  const value = useMemo<DraftJourneysContextValue>(
+    () => ({
+      drafts,
+      saveDraft,
+      getDraftByTripId,
+      markObservationHasMedia,
+      submitDraft,
+      loadPendingDrafts,
+    }),
+    [drafts, saveDraft, getDraftByTripId, markObservationHasMedia, submitDraft, loadPendingDrafts]
+  );
 
   return <DraftJourneysContext.Provider value={value}>{children}</DraftJourneysContext.Provider>;
 };
