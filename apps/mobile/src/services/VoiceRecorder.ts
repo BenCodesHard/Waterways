@@ -41,7 +41,7 @@ export const saveAudioObservationForTrip = async (
     // so we need to copy each recording to a unique permanent location
     const fileName = `audio_${observationId}_${Date.now()}.m4a`;
     const permanentUri = `${FileSystem.documentDirectory}${fileName}`;
-    
+
     await FileSystem.copyAsync({
       from: uri,
       to: permanentUri,
