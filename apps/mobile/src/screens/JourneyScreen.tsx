@@ -76,7 +76,7 @@ export default function JourneyScreen({ tripId }: JourneyScreenProps) {
   const recState = useAudioRecorderState(recorder);
 
   const isRecording = !!recState?.isRecording;
-  const [recordingCountdown, setRecordingCountdown] = useState(0); // 0 = not recording, 1-15 = countdown
+  const [recordingCountdown, setRecordingCountdown] = useState(0);
   const recordingCountdownRef = useRef<ReturnType<typeof globalThis.setInterval> | null>(null);
   const processingWakeWordRef = useRef(false);
   const stopObservationRecordingRef = useRef<(() => Promise<void>) | null>(null);
@@ -131,8 +131,17 @@ export default function JourneyScreen({ tripId }: JourneyScreenProps) {
   }, []);
 
   // --- Wake word integration ---
+
+  // Resets the iOS audio session back to playback-only.
+  // IMPORTANT: Only call this after wakeWordStopRef.current() has resolved —
+  // @react-native-voice/voice auto-restarts 300ms after the wake word fires
+  // and will hold the audio session. Calling setAudioModeAsync while it's
+  // active throws OSStatus 561017449 (kAudioSessionIncompatibleCategory).
+  // The stop → reconfigure → restart pattern in stopObservationRecording
+  // is the only safe way to do this.
   const configureIdleAudioMode = useCallback(async () => {
     try {
+      await new Promise<void>((resolve) => globalThis.setTimeout(resolve, 150));
       await setAudioModeAsync({
         allowsRecording: false,
         playsInSilentMode: true,
@@ -147,15 +156,13 @@ export default function JourneyScreen({ tripId }: JourneyScreenProps) {
     threshold: 0.85,
     locale: 'en-US',
     continuous: true,
-    recordingDelayMs: 0, // We handle recording ourselves with expo-audio
-    recordingDurationMs: 0, // Disable useWakeWord's built-in recording
+    recordingDelayMs: 0,
+    recordingDurationMs: 0, // We handle recording ourselves with expo-audio
     onWakeWordDetected: (_match: WakeWordMatch) => {
-      // Only process if not already recording
+      // Guard: ignore if already mid-recording or processing
       if (processingWakeWordRef.current || isRecording || recordingCountdown > 0) {
         return;
       }
-
-      // Start 15-second recording countdown
       startObservationRecording();
     },
     onError: (error) => {
@@ -168,7 +175,7 @@ export default function JourneyScreen({ tripId }: JourneyScreenProps) {
     },
   });
 
-  // Store wake word control functions in refs to avoid dependency issues
+  // Store wake word control functions in refs to avoid stale closure issues
   const wakeWordStartRef = useRef(wakeWord.startListening);
   const wakeWordStopRef = useRef(wakeWord.stop);
 
@@ -200,7 +207,8 @@ export default function JourneyScreen({ tripId }: JourneyScreenProps) {
       let active = true;
       (async () => {
         try {
-          await configureIdleAudioMode();
+          // Stop any existing session — do NOT call configureIdleAudioMode here.
+          // The voice recognizer may still hold the audio session at this point.
           await wakeWordStopRef.current();
         } catch {
           // noop
@@ -217,7 +225,7 @@ export default function JourneyScreen({ tripId }: JourneyScreenProps) {
         setWakeWordEnabled(false);
         void wakeWordStopRef.current();
       };
-    }, [wakeWord.isAvailable, configureIdleAudioMode])
+    }, [wakeWord.isAvailable])
   );
 
   // Start observation recording with 15-second countdown
@@ -235,17 +243,17 @@ export default function JourneyScreen({ tripId }: JourneyScreenProps) {
         return;
       }
 
-      // Set audio mode
+      // Set audio mode for recording
       await setAudioModeAsync({
         allowsRecording: true,
         playsInSilentMode: true,
       });
 
-      // Reset recorder
+      // Reset recorder state
       try {
         await recorder.stop();
       } catch {
-        // Ignore
+        // Ignore — recorder may not have been active
       }
 
       await recorder.prepareToRecordAsync();
@@ -256,7 +264,6 @@ export default function JourneyScreen({ tripId }: JourneyScreenProps) {
       recordingCountdownRef.current = globalThis.setInterval(() => {
         setRecordingCountdown((prev) => {
           if (prev <= 1) {
-            // Countdown finished, stop recording
             void stopObservationRecordingRef.current?.();
             return 0;
           }
@@ -307,7 +314,13 @@ export default function JourneyScreen({ tripId }: JourneyScreenProps) {
       console.error('[JourneyScreen] Failed to save observation:', e);
       showToast('Failed to save observation');
     } finally {
+      // The voice recognizer auto-restarts 300ms after the wake word fires,
+      // so by the time recording finishes it already owns the audio session.
+      // We must stop it first, reset the audio category, then restart —
+      // otherwise setAudioModeAsync throws OSStatus 561017449.
+      await wakeWordStopRef.current();
       await configureIdleAudioMode();
+      await wakeWordStartRef.current();
       processingWakeWordRef.current = false;
     }
   }, [tripId, recorder, configureIdleAudioMode]);
@@ -359,7 +372,6 @@ export default function JourneyScreen({ tripId }: JourneyScreenProps) {
 
   // Start 10-second camera window
   const startCameraWindow = useCallback((observationId: string) => {
-    // Clear any existing timer
     if (cameraWindowTimerRef.current) {
       globalThis.clearInterval(cameraWindowTimerRef.current);
     }
@@ -368,7 +380,6 @@ export default function JourneyScreen({ tripId }: JourneyScreenProps) {
     setCameraWindowActive(true);
     setCameraWindowSecondsLeft(10);
 
-    // Countdown timer
     cameraWindowTimerRef.current = globalThis.setInterval(() => {
       setCameraWindowSecondsLeft((prev) => {
         if (prev <= 1) {
@@ -401,10 +412,8 @@ export default function JourneyScreen({ tripId }: JourneyScreenProps) {
   // Start observation button
   const onStartObservationPress = useCallback(async () => {
     if (recordingCountdown > 0) {
-      // Stop recording early
       await stopObservationRecording();
     } else {
-      // Start recording
       await startObservationRecording();
     }
   }, [recordingCountdown, startObservationRecording, stopObservationRecording]);
@@ -445,12 +454,10 @@ export default function JourneyScreen({ tripId }: JourneyScreenProps) {
         end_longitude: endCoordinates.longitude,
       });
 
-      // Stop location tracking when journey ends, regardless of success or failure
       stopLocationTracking();
 
       await transcribeTripAudio(tripId);
 
-      // Clear the active trip from storage so a new one can be created next time
       await AsyncStorage.removeItem(ACTIVE_TRIP_KEY);
 
       showToast('Journey ended. Transcriptions complete!');
@@ -472,7 +479,7 @@ export default function JourneyScreen({ tripId }: JourneyScreenProps) {
       : !wakeWord.isAvailable
         ? 'Wake word unavailable in this build/device'
         : wakeWordEnabled
-          ? '💡 Say “Hey Wade, Start Recording”'
+          ? '💡 Say "Hey Wade, Start Recording"'
           : wakeWord.lastError
             ? `Wake word failed: ${wakeWord.lastError.message ?? 'Unknown error'}`
             : 'Wake word is starting…';
