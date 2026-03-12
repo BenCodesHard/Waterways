@@ -207,7 +207,7 @@ export default function JourneyScreen({ tripId }: JourneyScreenProps) {
       if (error.code === 'recognition_fail' && error.message?.includes('No speech detected')) {
         return;
       }
-      
+
       if (!error.isRecoverable) {
         console.error('[JourneyScreen] Wake word error:', error);
       }
