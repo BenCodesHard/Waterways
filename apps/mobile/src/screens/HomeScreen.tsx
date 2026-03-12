@@ -117,6 +117,6 @@ const HomeScreen: React.FC<HomeScreenProps> = ({
       </View>
     </View>
   );
-}
+};
 
 export default HomeScreen;
