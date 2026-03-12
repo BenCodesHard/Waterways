@@ -146,7 +146,9 @@ function ThemedAppShell() {
               onResume={handleResumeTrip}
               onDiscard={handleDiscardTrip}
             />
-            <Stack screenOptions={{ headerShown: false, animation: 'fade', animationDuration: 150 }} />
+            <Stack
+              screenOptions={{ headerShown: false, animation: 'fade', animationDuration: 150 }}
+            />
           </PermissionsGate>
         </PermissionsProvider>
       </DraftJourneysProvider>
