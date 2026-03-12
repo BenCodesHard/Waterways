@@ -203,6 +203,11 @@ export default function JourneyScreen({ tripId }: JourneyScreenProps) {
       startObservationRecording();
     },
     onError: (error) => {
+      // Ignore "no speech detected" timeout - this is normal when wake word listening
+      if (error.code === 'recognition_fail' && error.message?.includes('No speech detected')) {
+        return;
+      }
+      
       if (!error.isRecoverable) {
         console.error('[JourneyScreen] Wake word error:', error);
       }

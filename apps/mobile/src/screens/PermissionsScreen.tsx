@@ -63,8 +63,8 @@ export default function PermissionsScreen() {
 
         {/* Description */}
         <Text style={[styles.description, { color: colors.textMuted }]}>
-          WaDE needs access to your device&apos;s camera, microphone, and location to record
-          journeys and observations.
+          Waterways needs access to your device&apos;s camera, microphone, and location to record
+          observations.
         </Text>
 
         {/* Permission Cards */}
