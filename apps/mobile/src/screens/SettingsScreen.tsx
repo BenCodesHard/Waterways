@@ -834,10 +834,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
       >
         <View style={styles.switchRow}>
           <Text style={styles.fieldLabel}>Disable all notifications</Text>
-          <Switch
-            value={!notificationsEnabled}
-            onValueChange={handleDisableNotificationsToggle}
-          />
+          <Switch value={!notificationsEnabled} onValueChange={handleDisableNotificationsToggle} />
         </View>
         <View style={styles.modalFooter}>
           <TouchableOpacity
