@@ -138,43 +138,42 @@ function getProfileFullName(profile: UserObserverProfileRow | undefined): string
   return `${profile.first_name ?? ''} ${profile.last_name ?? ''}`.trim();
 }
 
-async function getAdminObserverProfiles(rows: ObservationRow[]): Promise<{
+async function getObserverContext(rows: ObservationRow[]): Promise<{
   isAdminViewer: boolean;
   profilesById: Map<string, UserObserverProfileRow>;
 }> {
-  const emptyResult = {
-    isAdminViewer: false,
-    profilesById: new Map<string, UserObserverProfileRow>(),
-  };
-
-  if (!supabase.auth || typeof supabase.auth.getUser !== 'function') {
-    return emptyResult;
-  }
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return emptyResult;
-  }
-
-  const { data: actorRoleRow, error: actorRoleError } = await supabase
-    .from('users')
-    .select('role')
-    .eq('id', user.id)
-    .maybeSingle();
-
-  if (actorRoleError || actorRoleRow?.role !== 'admin') {
-    return emptyResult;
-  }
+  const profilesById = new Map<string, UserObserverProfileRow>();
+  let isAdminViewer = false;
+  const canQueryUsers = typeof supabase.from === 'function';
 
   const userIds = Array.from(
     new Set(rows.map((row) => row.user_id).filter((value): value is string => Boolean(value)))
   );
 
+  if (canQueryUsers && supabase.auth && typeof supabase.auth.getUser === 'function') {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (user) {
+      const { data: actorRoleRow, error: actorRoleError } = await supabase
+        .from('users')
+        .select('role')
+        .eq('id', user.id)
+        .maybeSingle();
+
+      if (!actorRoleError && actorRoleRow?.role === 'admin') {
+        isAdminViewer = true;
+      }
+    }
+  }
+
+  if (!canQueryUsers) {
+    return { isAdminViewer, profilesById };
+  }
+
   if (userIds.length === 0) {
-    return { isAdminViewer: true, profilesById: new Map<string, UserObserverProfileRow>() };
+    return { isAdminViewer, profilesById };
   }
 
   const { data: profiles, error: profilesError } = await supabase
@@ -183,16 +182,15 @@ async function getAdminObserverProfiles(rows: ObservationRow[]): Promise<{
     .in('id', userIds);
 
   if (profilesError) {
-    console.warn('Failed to fetch admin observer profiles:', profilesError.message);
-    return { isAdminViewer: true, profilesById: new Map<string, UserObserverProfileRow>() };
+    console.warn('Failed to fetch observer profiles:', profilesError.message);
+    return { isAdminViewer, profilesById };
   }
 
-  const profilesById = new Map<string, UserObserverProfileRow>();
   for (const profile of (profiles ?? []) as UserObserverProfileRow[]) {
     profilesById.set(profile.id, profile);
   }
 
-  return { isAdminViewer: true, profilesById };
+  return { isAdminViewer, profilesById };
 }
 
 function mapRowToObservation(
@@ -213,27 +211,32 @@ function mapRowToObservation(
 
   const projectName = row.project_name ?? 'Untitled Project';
 
-  const adminProfile = row.user_id ? options?.profilesById?.get(row.user_id) : undefined;
+  const observerProfile = row.user_id ? options?.profilesById?.get(row.user_id) : undefined;
   const isAdminViewer = options?.isAdminViewer === true;
-  const adminFullName = getProfileFullName(adminProfile);
-  const adminStatusBanned = adminProfile?.status === 'banned' || isDeletedUserProfile(adminProfile);
+  const observerFullName = getProfileFullName(observerProfile);
+  const observerIsDeleted =
+    row.observer_is_deleted === true ||
+    observerProfile?.status === 'banned' ||
+    isDeletedUserProfile(observerProfile);
 
   let observerName = 'Anonymous';
   if (isAdminViewer) {
-    if (!row.user_id) {
-      observerName = 'Deleted_User';
-    } else if (adminStatusBanned) {
-      observerName = `Deleted_User#${row.user_id}`;
-    } else if (!adminFullName) {
+    if (!row.user_id || observerIsDeleted) {
+      if (row.user_id) {
+        observerName = `Deleted_User#${row.user_id}`;
+      } else {
+        observerName = 'Deleted_User';
+      }
+    } else if (!observerFullName) {
       observerName = `Anonymous#${row.user_id}`;
     } else {
-      observerName = adminFullName;
+      observerName = observerFullName;
     }
+  } else if (!row.user_id || observerIsDeleted) {
+    observerName = 'Deleted_User';
   } else if (row.observer_first_name || row.observer_last_name) {
     observerName = `${row.observer_first_name ?? ''} ${row.observer_last_name ?? ''}`.trim();
     if (!observerName) observerName = 'Anonymous';
-  } else if (!row.user_id) {
-    observerName = 'Deleted User';
   } else {
     observerName = 'Anonymous';
   }
@@ -319,7 +322,7 @@ export async function fetchObservations(
   }
 
   const rows = (data ?? []) as ObservationRow[];
-  const { isAdminViewer, profilesById } = await getAdminObserverProfiles(rows);
+  const { isAdminViewer, profilesById } = await getObserverContext(rows);
   const observations = rows
     .filter((row) => row.deleted !== true)
     .map((row) => mapRowToObservation(row, { isAdminViewer, profilesById }));
