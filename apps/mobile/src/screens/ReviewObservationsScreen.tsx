@@ -4,8 +4,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { supabase } from '@waterways/shared/src/supabase/client';
 import { useAuth } from '../hooks/useAuth';
-import styles from '../styles/ReviewObservationsScreen.styles';
+import { createReviewObservationsScreenStyles } from '../styles/ReviewObservationsScreen.styles';
 import { classifierTagCategoryMap, classifierTagPalette } from '../styles/colors';
+import { useTheme } from '../contexts/ThemeContext';
 
 type ObservationRow = {
   id: string;
@@ -34,12 +35,14 @@ type ObservationUI = {
 
 const ReviewObservationsScreen = () => {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = useMemo(() => createReviewObservationsScreenStyles(colors), [colors]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const { userId, loading: authLoading } = useAuth();
 
   const [observations, setObservations] = useState<ObservationUI[]>([]);
   const [trip, setTrip] = useState<TripRow | null>(null);
-  const [projectName, setProjectName] = useState<string>('Unknown project');
+  const [projectName, setProjectName] = useState<string>('No Project');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -67,23 +70,28 @@ const ReviewObservationsScreen = () => {
       if (!tripData) {
         setTrip(null);
         setObservations([]);
-        setProjectName('Unknown project');
+        setProjectName('No Project');
         setLoading(false);
         return;
       }
 
       setTrip(tripData);
 
+      // Better project name handling
       if (tripData.project_id) {
+        console.log('[ReviewObservationsScreen] Trip has project_id:', tripData.project_id);
+
         const { data: projectData } = await supabase
           .from('projects')
           .select('id, name')
           .eq('id', tripData.project_id)
           .maybeSingle();
 
-        setProjectName(projectData?.name ?? 'Unknown project');
+        console.log('[ReviewObservationsScreen] Project lookup result:', projectData);
+        setProjectName(projectData?.name ?? 'Unknown Project');
       } else {
-        setProjectName('Unknown project');
+        console.log('[ReviewObservationsScreen] Trip has no project_id');
+        setProjectName('No Project');
       }
 
       const { data: obsData, error: obsError } = await supabase
@@ -125,8 +133,15 @@ const ReviewObservationsScreen = () => {
   const formatDuration = (seconds: number) => {
     const hours = Math.floor(seconds / 3600);
     const minutes = Math.floor((seconds % 3600) / 60);
-    if (hours > 0) return `${hours}h ${minutes}m`;
-    return `${minutes}m`;
+    const secs = seconds % 60;
+
+    if (hours > 0) {
+      return `${hours}h ${minutes}m`;
+    } else if (minutes > 0) {
+      return `${minutes}m ${secs}s`;
+    } else {
+      return `${secs}s`;
+    }
   };
 
   const getTagStyle = (tag: string) => {
@@ -171,7 +186,7 @@ const ReviewObservationsScreen = () => {
         <Text style={styles.sectionTitle}>Observations</Text>
 
         {loading ? (
-          <ActivityIndicator color="#94a3b8" />
+          <ActivityIndicator color={colors.textMuted} />
         ) : observations.length === 0 ? (
           <View style={styles.emptyState}>
             <Text style={styles.emptyText}>No observations recorded</Text>

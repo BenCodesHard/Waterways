@@ -1,28 +1,35 @@
-import React, { useState } from 'react';
-import { View, Text, KeyboardAvoidingView, TouchableOpacity, Image } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import {
+  View,
+  Text,
+  KeyboardAvoidingView,
+  TouchableOpacity,
+  Image,
+  ScrollView,
+  Platform,
+} from 'react-native';
 import { signUp } from '@waterways/shared/src/supabase/auth';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import styles from '../styles/SignupScreen.styles';
+import { createSignupScreenStyles } from '../styles/SignupScreen.styles';
 import TextInputField from '../components/form/TextInputField';
 import PrimaryButton from '../components/form/PrimaryButton';
-import waterwaysLogo from '../../assets/logo/Waterways Logo.png';
+import waterwaysLogo from '../../assets/logo/waterways-logo.png';
+import { useTheme } from '../contexts/ThemeContext';
 
 export interface SignupScreenProps {
   onSignupSuccess: () => void;
   onBackToLogin: () => void;
 }
 
-// Helper function to parse full name into first and last name
 const parseFullName = (fullName: string): { firstName: string; lastName: string } => {
   const trimmedName = fullName.trim();
-  const nameParts = trimmedName.split(/\s+/); // Split by whitespace
+  const nameParts = trimmedName.split(/\s+/);
 
   if (nameParts.length === 0) {
     return { firstName: '', lastName: '' };
   } else if (nameParts.length === 1) {
     return { firstName: nameParts[0], lastName: '' };
   } else {
-    // First part is first name, everything else is last name
     const firstName = nameParts[0];
     const lastName = nameParts.slice(1).join(' ');
     return { firstName, lastName };
@@ -30,6 +37,8 @@ const parseFullName = (fullName: string): { firstName: string; lastName: string 
 };
 
 const SignupScreen: React.FC<SignupScreenProps> = ({ onSignupSuccess, onBackToLogin }) => {
+  const { colors } = useTheme();
+  const styles = useMemo(() => createSignupScreenStyles(colors), [colors]);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -57,8 +66,21 @@ const SignupScreen: React.FC<SignupScreenProps> = ({ onSignupSuccess, onBackToLo
 
   return (
     <SafeAreaView style={styles.root}>
-      <KeyboardAvoidingView style={styles.root}>
-        <View style={styles.centerWrapper}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <ScrollView
+          contentContainerStyle={{
+            flexGrow: 1,
+            paddingTop: 80, // fixed top padding keeps header stable when keyboard
+            // opens instead of re-centering everything
+            paddingHorizontal: 20,
+            paddingBottom: 40,
+          }}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
           {/* Logo */}
           <View style={styles.logoWrapper}>
             <Image source={waterwaysLogo} style={styles.logoImage} />
@@ -117,7 +139,7 @@ const SignupScreen: React.FC<SignupScreenProps> = ({ onSignupSuccess, onBackToLo
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

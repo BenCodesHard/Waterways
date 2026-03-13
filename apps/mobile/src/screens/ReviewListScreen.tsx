@@ -4,7 +4,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { supabase } from '@waterways/shared/src/supabase/client';
 import { useAuth } from '../hooks/useAuth';
-import styles from '../styles/ReviewListScreen.styles';
+import { createReviewListScreenStyles } from '../styles/ReviewListScreen.styles';
+import { useTheme } from '../contexts/ThemeContext';
 
 interface SubmittedJourney {
   id: string;
@@ -27,8 +28,19 @@ type TripRow = {
   unique_userID_localID_pair: string | null;
 };
 
+type ObservationTripRow = {
+  trip_id: string | null;
+};
+
+type ProjectNameRow = {
+  id: string;
+  name: string;
+};
+
 const ReviewListScreen = () => {
   const router = useRouter();
+  const { colors } = useTheme();
+  const styles = React.useMemo(() => createReviewListScreenStyles(colors), [colors]);
   const { userId, loading: authLoading } = useAuth();
   const [submittedJourneys, setSubmittedJourneys] = useState<SubmittedJourney[]>([]);
   const [loading, setLoading] = useState(true);
@@ -71,7 +83,8 @@ const ReviewListScreen = () => {
             .in('trip_id', tripIds)
             .eq('user_id', userId);
 
-          observationCounts = (observationRows ?? []).reduce<Record<string, number>>((acc, row) => {
+          const typedObservationRows = (observationRows ?? []) as ObservationTripRow[];
+          observationCounts = typedObservationRows.reduce<Record<string, number>>((acc, row) => {
             const tripId = row.trip_id;
             if (tripId) {
               acc[tripId] = (acc[tripId] ?? 0) + 1;
@@ -86,10 +99,16 @@ const ReviewListScreen = () => {
             .select('id, name')
             .in('id', projectIds);
 
-          projectNames = (projectRows ?? []).reduce<Record<string, string>>((acc, row) => {
+          const typedProjectRows = (projectRows ?? []) as ProjectNameRow[];
+          projectNames = typedProjectRows.reduce<Record<string, string>>((acc, row) => {
             acc[row.id] = row.name;
             return acc;
           }, {});
+
+          console.log('[ReviewListScreen] Found projects:', projectNames);
+          console.log('[ReviewListScreen] Project IDs in trips:', projectIds);
+        } else {
+          console.log('[ReviewListScreen] No project IDs found in trips');
         }
 
         const mapped = trips.map((row) => {
@@ -102,15 +121,19 @@ const ReviewListScreen = () => {
             [row.start_location, row.end_location].filter(Boolean).join(' → ').trim() ||
             'Unknown location';
 
+          // Better project name handling
+          let projectName = 'No Project';
+          if (row.project_id) {
+            projectName = projectNames[row.project_id] ?? 'Unknown Project';
+          }
+
           return {
             id: row.id,
             location,
             duration,
             observationCount: observationCounts[row.id] ?? 0,
             submittedDate: new Date(row.created_at).toLocaleDateString(),
-            projectName: row.project_id
-              ? (projectNames[row.project_id] ?? 'Unknown project')
-              : 'Unknown project',
+            projectName,
           };
         });
 
@@ -126,8 +149,15 @@ const ReviewListScreen = () => {
   const formatDuration = (seconds: number) => {
     const hours = Math.floor(seconds / 3600);
     const minutes = Math.floor((seconds % 3600) / 60);
-    if (hours > 0) return `${hours}h ${minutes}m`;
-    return `${minutes}m`;
+    const secs = seconds % 60;
+
+    if (hours > 0) {
+      return `${hours}h ${minutes}m`;
+    } else if (minutes > 0) {
+      return `${minutes}m ${secs}s`;
+    } else {
+      return `${secs}s`;
+    }
   };
 
   return (
@@ -149,7 +179,7 @@ const ReviewListScreen = () => {
         </View>
 
         {loading ? (
-          <ActivityIndicator color="#94a3b8" />
+          <ActivityIndicator color={colors.textMuted} />
         ) : submittedJourneys.length === 0 ? (
           <View style={styles.emptyState}>
             <Text style={styles.emptyIcon}>📄</Text>

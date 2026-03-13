@@ -1,112 +1,108 @@
 import { StyleSheet } from 'react-native';
+import { AppColors, colors } from './colors';
 
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: '#020617',
-  },
-  scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 24,
-    paddingBottom: 24,
-  },
-  header: {
-    marginBottom: 16,
-  },
-  title: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: '#F9FAFB',
-    marginBottom: 4,
-  },
-  subtitle: {
-    fontSize: 12,
-    color: '#9CA3AF',
-  },
-  projectCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#111827',
-    backgroundColor: '#020617',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    marginTop: 8,
-    marginBottom: 16,
-  },
-  projectTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#F9FAFB',
-    marginBottom: 4,
-  },
-  projectSubtitle: {
-    fontSize: 12,
-    color: '#9CA3AF',
-    marginBottom: 12,
-  },
-  projectDropdown: {
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#111827',
-    backgroundColor: '#020617',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    marginBottom: 12,
-  },
-  projectDropdownText: {
-    fontSize: 13,
-    color: '#6B7280',
-  },
-  projectButtonsRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-start',
-    columnGap: 8,
-  },
-  secondaryButton: {
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: '#1D4ED8',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  secondaryButtonText: {
-    fontSize: 12,
-    color: '#BFDBFE',
-  },
-  offlineBanner: {
-    borderRadius: 10,
-    backgroundColor: '#92400E',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    marginBottom: 16,
-  },
-  offlineBannerText: {
-    fontSize: 12,
-    color: '#FEF3C7',
-  },
-  bottomButtonsRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    columnGap: 12,
-    marginTop: 8,
-  },
-  saveDraftButton: {
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: '#111827',
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    backgroundColor: '#020617',
-  },
-  saveDraftText: {
-    fontSize: 13,
-    color: '#E5E7EB',
-  },
-  submitButton: {
-    borderRadius: 999,
-    paddingHorizontal: 20,
-  },
-});
+export const createReviewScreenStyles = (themeColors: AppColors) =>
+  StyleSheet.create({
+    root: {
+      flex: 1,
+      backgroundColor: themeColors.surface,
+    },
+    scrollContent: {
+      padding: 16,
+    },
+    header: {
+      marginBottom: 20,
+    },
+    title: {
+      fontSize: 24,
+      fontWeight: 'bold',
+      color: themeColors.textPrimary,
+      marginBottom: 8,
+    },
+    subtitle: {
+      fontSize: 14,
+      color: themeColors.textMuted,
+    },
+    // ✅ ADD NEW STYLES HERE:
+    activeJourneyBanner: {
+      backgroundColor: themeColors.primaryDark,
+      borderRadius: 12,
+      padding: 16,
+      marginBottom: 20,
+      borderWidth: 1,
+      borderColor: themeColors.primary,
+    },
+    activeJourneyInfo: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginBottom: 12,
+    },
+    activeJourneyIcon: {
+      fontSize: 32,
+      marginRight: 12,
+    },
+    activeJourneyTextContainer: {
+      flex: 1,
+    },
+    activeJourneyTitle: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: themeColors.textPrimary,
+      marginBottom: 4,
+    },
+    activeJourneySubtitle: {
+      fontSize: 13,
+      color: themeColors.textMuted,
+      lineHeight: 18,
+    },
+    continueJourneyButton: {
+      backgroundColor: themeColors.primary,
+      borderRadius: 8,
+      paddingVertical: 12,
+      paddingHorizontal: 20,
+      alignItems: 'center',
+    },
+    continueJourneyText: {
+      color: themeColors.background,
+      fontSize: 15,
+      fontWeight: '600',
+    },
+    // ... rest of your existing styles
+    offlineBanner: {
+      backgroundColor: themeColors.primarySoft,
+      padding: 12,
+      borderRadius: 8,
+      marginBottom: 20,
+    },
+    offlineBannerText: {
+      color: themeColors.textPrimary,
+      fontSize: 13,
+      lineHeight: 18,
+    },
+    bottomButtonsRow: {
+      flexDirection: 'row',
+      gap: 12,
+      marginTop: 20,
+    },
+    saveDraftButton: {
+      flex: 1,
+      backgroundColor: themeColors.surface,
+      borderWidth: 1,
+      borderColor: themeColors.border,
+      paddingVertical: 14,
+      borderRadius: 8,
+      alignItems: 'center',
+    },
+    saveDraftText: {
+      color: themeColors.textPrimary,
+      fontSize: 16,
+      fontWeight: '600',
+    },
+    submitButton: {
+      flex: 1,
+    },
+  });
+
+const styles = createReviewScreenStyles(colors);
 
 export default styles;

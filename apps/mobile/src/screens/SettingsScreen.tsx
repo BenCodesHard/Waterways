@@ -8,15 +8,18 @@ import {
   Pressable,
   TextInput,
   Modal,
+  KeyboardAvoidingView,
+  Platform,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import styles from '../styles/SettingsScreen.styles';
-import { signIn, signOut, resetPassword, deleteAccount } from 'packages/shared/src/supabase/auth';
-import { supabase } from 'packages/shared/src/supabase/client';
-import { TOKENS } from '../styles/SettingsScreen.styles';
+import { createSettingsStyles, createSettingsTokens } from '../styles/SettingsScreen.styles';
+import { signIn, signOut, resetPassword, deleteAccount } from '@waterways/shared/src/supabase/auth';
+import { supabase } from '@waterways/shared/src/supabase/client';
 import { Ionicons } from '@expo/vector-icons';
 import { Switch } from 'react-native';
 import { getLocalSettings, updateLocalSettings } from '../database/db';
+import { useTheme } from '../contexts/ThemeContext';
 
 interface UserProfile {
   name: string;
@@ -25,7 +28,7 @@ interface UserProfile {
 
 interface SettingsScreenProps {
   onNavigateToProjects?: () => void;
-  onSignOutSuccess: () => void; // New prop for sign-out action
+  onSignOutSuccess: () => void;
 }
 
 const SettingsScreen: React.FC<SettingsScreenProps> = ({
@@ -34,9 +37,13 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
 }) => {
   const MIN_PASSWORD_LENGTH = 8;
   const PASSWORD_SPECIAL_CHAR_REGEX = /[^A-Za-z0-9]/;
+  const { mode, setMode, colors } = useTheme();
+  const tokens = useMemo(() => createSettingsTokens(colors), [colors]);
+  const styles = useMemo(() => createSettingsStyles(tokens), [tokens]);
 
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(false);
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
 
   // Dialog state
   const [showEmailDialog, setShowEmailDialog] = useState(false);
@@ -61,11 +68,9 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
 
   // Toggles
-  const [isDarkMode, setIsDarkMode] = useState(true);
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [showNameOnMap, setShowNameOnMap] = useState(true);
 
-  // Used to prevent multiple rapid updates
   const [isUpdatingShowNameOnMap, setIsUpdatingShowNameOnMap] = useState(false);
 
   const loadUserProfile = async () => {
@@ -129,27 +134,23 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const loadLocalSettings = async () => {
     try {
       const localSettings = await getLocalSettings();
-      setIsDarkMode(localSettings.darkModeEnabled);
       setNotificationsEnabled(localSettings.notificationsEnabled);
     } catch (error) {
       console.warn('Failed to load local settings:', error);
     }
   };
 
-  // Fetch the user's email on mount using the existing getSession
   useEffect(() => {
-    loadUserProfile();
-    loadLocalSettings();
+    const loadAll = async () => {
+      setIsInitialLoading(true);
+      await Promise.all([loadUserProfile(), loadLocalSettings()]);
+      setIsInitialLoading(false);
+    };
+    loadAll();
   }, []);
 
   const handleDarkModeToggle = async (value: boolean) => {
-    setIsDarkMode(value);
-
-    try {
-      await updateLocalSettings({ darkModeEnabled: value });
-    } catch (error) {
-      console.warn('Failed to persist dark mode setting:', error);
-    }
+    await setMode(value ? 'dark' : 'light');
   };
 
   const handleDisableNotificationsToggle = async (disabled: boolean) => {
@@ -177,13 +178,12 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const handleSignOut = async () => {
     setLoading(true);
     try {
-      // Use existing signOut function
       const { error } = await signOut();
 
       if (error) {
         Alert.alert('Sign Out Failed', error.message);
       } else {
-        onSignOutSuccess(); // Navigate back to login screen via prop
+        onSignOutSuccess();
       }
     } catch (_error) {
       console.error('Sign Out error:', _error);
@@ -430,9 +430,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
     }
   };
 
-  const handleShowNameOnMapToggle = async (value: boolean) => {
-    if (isUpdatingShowNameOnMap) return;
-
+  const performShowNameOnMapUpdate = async (value: boolean) => {
     const {
       data: { session },
       error: sessionError,
@@ -456,199 +454,239 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
       if (updateError) {
         throw updateError;
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Unable to save this setting.';
       console.error('Error updating share_name_on_map:', error);
       setShowNameOnMap(previousValue);
-      Alert.alert('Update failed', error?.message || 'Unable to save this setting.');
+      Alert.alert('Update failed', message);
     } finally {
       setIsUpdatingShowNameOnMap(false);
     }
   };
 
+  const handleShowNameOnMapToggle = async (value: boolean) => {
+    if (isUpdatingShowNameOnMap) return;
+
+    // If turning OFF, show confirmation
+    if (!value) {
+      Alert.alert(
+        'Hide Name on Map?',
+        'Hiding your name may decrease collaboration opportunities with other researchers. Are you sure?',
+        [
+          {
+            text: 'Cancel',
+            style: 'cancel',
+          },
+          {
+            text: 'Hide Name',
+            style: 'destructive',
+            onPress: () => performShowNameOnMapUpdate(value),
+          },
+        ]
+      );
+      return;
+    }
+
+    // If turning ON, update immediately
+    await performShowNameOnMapUpdate(value);
+  };
+
   return (
     <SafeAreaView style={styles.root} edges={['left', 'right']}>
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Header */}
-        <View style={styles.headerCentered}>
-          <Text style={styles.title}>Settings</Text>
-          <Text style={styles.subtitle}>Manage your WaDE preferences and data.</Text>
+      {isInitialLoading ? (
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+          <ActivityIndicator size="large" color={tokens.primary} />
+          <Text style={{ color: tokens.text, marginTop: 16 }}>Loading settings...</Text>
         </View>
+      ) : (
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Header */}
+          <View style={styles.headerCentered}>
+            <Text style={styles.title}>Settings</Text>
+            <Text style={styles.subtitle}>Manage your WaDE preferences and data.</Text>
+          </View>
 
-        {/* Profile */}
-        {userProfile && (
+          {/* Profile */}
+          {userProfile && (
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>Profile Information</Text>
+              <View style={styles.cardBody}>
+                <View style={styles.profileRow}>
+                  <View style={styles.avatar}>
+                    <Text style={styles.avatarText}>{initials}</Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.profileName}>{userProfile.name}</Text>
+                    <Text style={styles.profileEmail}>{userProfile.email}</Text>
+                  </View>
+                </View>
+
+                <View style={styles.separator} />
+
+                <View style={styles.metaRow}>
+                  <Text style={styles.metaLabel}>Member since</Text>
+                  <Text style={styles.metaValue}>October 2025</Text>
+                </View>
+                <View style={styles.metaRow}>
+                  <Text style={styles.metaLabel}>Total journeys</Text>
+                  <Text style={styles.metaValue}>0</Text>
+                </View>
+
+                <View style={{ height: 12 }} />
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  style={[styles.button, styles.buttonOutline]}
+                  onPress={handleSignOut}
+                  disabled={loading}
+                >
+                  <Ionicons name="log-out-outline" size={18} color={tokens.text} />
+                  <Text style={[styles.buttonText, styles.buttonTextOutline]}>
+                    {loading ? 'Signing out...' : 'Sign Out'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
+          {/* Quick Nav */}
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Profile Information</Text>
+            <Text style={styles.cardTitle}>Navigation</Text>
             <View style={styles.cardBody}>
-              <View style={styles.profileRow}>
-                <View style={styles.avatar}>
-                  <Text style={styles.avatarText}>{initials}</Text>
+              <Pressable
+                onPress={handleMyProjects}
+                style={({ pressed }) => [styles.navRow, pressed && styles.pressed]}
+              >
+                <View style={styles.navLeft}>
+                  <Ionicons name="folder-outline" size={20} color={tokens.primary} />
+                  <View>
+                    <Text style={styles.navLabel}>My Projects</Text>
+                    <Text style={styles.navSubLabel}>View and manage your research projects.</Text>
+                  </View>
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.profileName}>{userProfile.name}</Text>
-                  <Text style={styles.profileEmail}>{userProfile.email}</Text>
+                <Ionicons name="chevron-forward" size={20} color={tokens.mutedText} />
+              </Pressable>
+            </View>
+          </View>
+
+          {/* Account Management */}
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Account Management</Text>
+            <View style={styles.cardBody}>
+              <View style={styles.rowBetween}>
+                <View style={styles.rowLeft}>
+                  <Ionicons name="mail-outline" size={20} color={tokens.primary} />
+                  <Text style={styles.rowLabel}>Change email address</Text>
                 </View>
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  style={[styles.button, styles.buttonOutline, styles.buttonSm]}
+                  onPress={() => setShowEmailDialog(true)}
+                >
+                  <Text style={[styles.buttonText, styles.buttonTextOutline]}>Change</Text>
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.rowBetween}>
+                <View style={styles.rowLeft}>
+                  <Ionicons name="lock-closed-outline" size={20} color={tokens.primary} />
+                  <Text style={styles.rowLabel}>Change password</Text>
+                </View>
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  style={[styles.button, styles.buttonOutline, styles.buttonSm]}
+                  onPress={() => setShowPasswordDialog(true)}
+                >
+                  <Text style={[styles.buttonText, styles.buttonTextOutline]}>Change</Text>
+                </TouchableOpacity>
               </View>
 
               <View style={styles.separator} />
 
-              <View style={styles.metaRow}>
-                <Text style={styles.metaLabel}>Member since</Text>
-                <Text style={styles.metaValue}>October 2025</Text>
-              </View>
-              <View style={styles.metaRow}>
-                <Text style={styles.metaLabel}>Total journeys</Text>
-                <Text style={styles.metaValue}>0</Text>
-              </View>
-
-              <View style={{ height: 12 }} />
-              <TouchableOpacity
-                activeOpacity={0.85}
-                style={[styles.button, styles.buttonOutline]}
-                onPress={handleSignOut}
-                disabled={loading}
-              >
-                <Ionicons name="log-out-outline" size={18} color={TOKENS.text} />
-                <Text style={[styles.buttonText, styles.buttonTextOutline]}>
-                  {loading ? 'Signing out...' : 'Sign Out'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        )}
-
-        {/* Quick Nav */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Navigation</Text>
-          <View style={styles.cardBody}>
-            <Pressable
-              onPress={handleMyProjects}
-              style={({ pressed }) => [styles.navRow, pressed && styles.pressed]}
-            >
-              <View style={styles.navLeft}>
-                <Ionicons name="folder-outline" size={20} color={TOKENS.primary} />
-                <View>
-                  <Text style={styles.navLabel}>My Projects</Text>
-                  <Text style={styles.navSubLabel}>View and manage your research projects.</Text>
+              <View style={styles.rowBetween}>
+                <View style={styles.rowLeft}>
+                  <Ionicons name="trash-outline" size={20} color={tokens.destructive} />
+                  <Text style={[styles.rowLabel, { color: tokens.destructive }]}>
+                    Delete account
+                  </Text>
                 </View>
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  style={[styles.button, styles.buttonDestructive, styles.buttonSm]}
+                  onPress={() => setShowDeleteDialog(true)}
+                >
+                  <Text style={[styles.buttonText, styles.buttonTextSolid]}>Delete</Text>
+                </TouchableOpacity>
               </View>
-              <Ionicons name="chevron-forward" size={20} color={TOKENS.mutedText} />
-            </Pressable>
+            </View>
           </View>
-        </View>
 
-        {/* Account Management */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Account Management</Text>
-          <View style={styles.cardBody}>
-            <View style={styles.rowBetween}>
-              <View style={styles.rowLeft}>
-                <Ionicons name="mail-outline" size={20} color={TOKENS.primary} />
-                <Text style={styles.rowLabel}>Change email address</Text>
-              </View>
-              <TouchableOpacity
-                activeOpacity={0.85}
-                style={[styles.button, styles.buttonOutline, styles.buttonSm]}
-                onPress={() => setShowEmailDialog(true)}
+          {/* Notifications */}
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Notifications</Text>
+            <View style={styles.cardBody}>
+              <Pressable
+                onPress={() => setShowNotificationsDialog(true)}
+                style={({ pressed }) => [styles.navRow, pressed && styles.pressed]}
               >
-                <Text style={[styles.buttonText, styles.buttonTextOutline]}>Change</Text>
-              </TouchableOpacity>
+                <View style={styles.navLeft}>
+                  <Ionicons name="notifications-outline" size={20} color={tokens.primary} />
+                  <Text style={styles.navLabel}>Customize notifications</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={20} color={tokens.mutedText} />
+              </Pressable>
             </View>
+          </View>
 
-            <View style={styles.rowBetween}>
-              <View style={styles.rowLeft}>
-                <Ionicons name="lock-closed-outline" size={20} color={TOKENS.primary} />
-                <Text style={styles.rowLabel}>Change password</Text>
+          {/* Display */}
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Display</Text>
+            <View style={styles.cardBody}>
+              <View style={styles.switchRow}>
+                <View style={styles.rowLeft}>
+                  <Ionicons name="person-outline" size={20} color={tokens.primary} />
+                  <Text style={styles.rowLabel}>Show my name on map</Text>
+                </View>
+                <Switch
+                  value={showNameOnMap}
+                  onValueChange={handleShowNameOnMapToggle}
+                  disabled={isUpdatingShowNameOnMap}
+                />
               </View>
-              <TouchableOpacity
-                activeOpacity={0.85}
-                style={[styles.button, styles.buttonOutline, styles.buttonSm]}
-                onPress={() => setShowPasswordDialog(true)}
+              <View style={styles.switchRow}>
+                <View style={styles.rowLeft}>
+                  <Ionicons name="moon-outline" size={20} color={tokens.primary} />
+                  <Text style={styles.rowLabel}>Dark mode</Text>
+                </View>
+                <Switch value={mode === 'dark'} onValueChange={handleDarkModeToggle} />
+              </View>
+            </View>
+          </View>
+
+          {/* Legal */}
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Legal</Text>
+            <View style={styles.cardBody}>
+              <Pressable
+                onPress={() =>
+                  Alert.alert('Terms', 'Terms & Conditions screen not wired in this file.')
+                }
+                style={({ pressed }) => [styles.navRow, pressed && styles.pressed]}
               >
-                <Text style={[styles.buttonText, styles.buttonTextOutline]}>Change</Text>
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.separator} />
-
-            <View style={styles.rowBetween}>
-              <View style={styles.rowLeft}>
-                <Ionicons name="trash-outline" size={20} color={TOKENS.destructive} />
-                <Text style={[styles.rowLabel, { color: TOKENS.destructive }]}>Delete account</Text>
-              </View>
-              <TouchableOpacity
-                activeOpacity={0.85}
-                style={[styles.button, styles.buttonDestructive, styles.buttonSm]}
-                onPress={() => setShowDeleteDialog(true)}
-              >
-                <Text style={[styles.buttonText, styles.buttonTextSolid]}>Delete</Text>
-              </TouchableOpacity>
+                <View style={styles.navLeft}>
+                  <Ionicons name="document-text-outline" size={20} color={tokens.mutedText} />
+                  <Text style={styles.navLabel}>Terms and Conditions</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={20} color={tokens.mutedText} />
+              </Pressable>
             </View>
           </View>
-        </View>
 
-        {/* Notifications */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Notifications</Text>
-          <View style={styles.cardBody}>
-            <Pressable
-              onPress={() => setShowNotificationsDialog(true)}
-              style={({ pressed }) => [styles.navRow, pressed && styles.pressed]}
-            >
-              <View style={styles.navLeft}>
-                <Ionicons name="notifications-outline" size={20} color={TOKENS.primary} />
-                <Text style={styles.navLabel}>Customize notifications</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={20} color={TOKENS.mutedText} />
-            </Pressable>
-          </View>
-        </View>
-
-        {/* Display */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Display</Text>
-          <View style={styles.cardBody}>
-            <View style={styles.switchRow}>
-              <View style={styles.rowLeft}>
-                <Ionicons name="person-outline" size={20} color={TOKENS.primary} />
-                <Text style={styles.rowLabel}>Show my name on map</Text>
-              </View>
-              <Switch
-                value={showNameOnMap}
-                onValueChange={handleShowNameOnMapToggle}
-                disabled={isUpdatingShowNameOnMap}
-              />
-            </View>
-            <View style={styles.switchRow}>
-              <View style={styles.rowLeft}>
-                <Ionicons name="moon-outline" size={20} color={TOKENS.primary} />
-                <Text style={styles.rowLabel}>Dark mode</Text>
-              </View>
-              <Switch value={isDarkMode} onValueChange={handleDarkModeToggle} />
-            </View>
-          </View>
-        </View>
-
-        {/* Legal */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Legal</Text>
-          <View style={styles.cardBody}>
-            <Pressable
-              onPress={() =>
-                Alert.alert('Terms', 'Terms & Conditions screen not wired in this file.')
-              }
-              style={({ pressed }) => [styles.navRow, pressed && styles.pressed]}
-            >
-              <View style={styles.navLeft}>
-                <Ionicons name="document-text-outline" size={20} color={TOKENS.mutedText} />
-                <Text style={styles.navLabel}>Terms and Conditions</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={20} color={TOKENS.mutedText} />
-            </Pressable>
-          </View>
-        </View>
-
-        <View style={{ height: 18 }} />
-      </ScrollView>
+          <View style={{ height: 18 }} />
+        </ScrollView>
+      )}
 
       {/* Change Email Modal */}
       <SheetModal
@@ -656,40 +694,42 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
         title="Change Email Address"
         description="Update your email address. You'll need to enter your current password to confirm."
         onClose={() => setShowEmailDialog(false)}
+        styles={styles}
+        useKeyboardAvoidingView
       >
-        <Field label="New email address">
+        <Field label="New email address" styles={styles}>
           <TextInput
             value={newEmail}
             onChangeText={setNewEmail}
             placeholder="Enter new email address"
-            placeholderTextColor={TOKENS.placeholder}
+            placeholderTextColor={tokens.placeholder}
             autoCapitalize="none"
             keyboardType="email-address"
             style={styles.input}
           />
         </Field>
-        <Field label="Confirm new email address">
+        <Field label="Confirm new email address" styles={styles}>
           <TextInput
             value={confirmEmail}
             onChangeText={setConfirmEmail}
             placeholder="Confirm new email address"
-            placeholderTextColor={TOKENS.placeholder}
+            placeholderTextColor={tokens.placeholder}
             autoCapitalize="none"
             keyboardType="email-address"
             style={styles.input}
           />
         </Field>
-        <Field label="Current password">
+        <Field label="Current password" styles={styles}>
           <TextInput
             value={emailPassword}
             onChangeText={setEmailPassword}
             placeholder="Enter your current password"
-            placeholderTextColor={TOKENS.placeholder}
+            placeholderTextColor={tokens.placeholder}
             secureTextEntry
             style={styles.input}
           />
         </Field>
-        {!!emailError && <ErrorBox message={emailError} />}
+        {!!emailError && <ErrorBox message={emailError} styles={styles} />}
         <View style={styles.modalFooter}>
           <TouchableOpacity
             activeOpacity={0.85}
@@ -716,40 +756,42 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
       <SheetModal
         visible={showPasswordDialog}
         title="Change Password"
-        description="Enter your current password and choose a new one. Passwords must be at least 4 characters long and include at least one special character."
+        description="Enter your current password and choose a new one. Passwords must be at least 8 characters long and include at least one special character."
         onClose={() => setShowPasswordDialog(false)}
+        styles={styles}
+        useKeyboardAvoidingView
       >
-        <Field label="Current password">
+        <Field label="Current password" styles={styles}>
           <TextInput
             value={currentPassword}
             onChangeText={setCurrentPassword}
             placeholder="Enter your current password"
-            placeholderTextColor={TOKENS.placeholder}
+            placeholderTextColor={tokens.placeholder}
             secureTextEntry
             style={styles.input}
           />
         </Field>
-        <Field label="New password">
+        <Field label="New password" styles={styles}>
           <TextInput
             value={newPassword}
             onChangeText={setNewPassword}
             placeholder="Enter new password"
-            placeholderTextColor={TOKENS.placeholder}
+            placeholderTextColor={tokens.placeholder}
             secureTextEntry
             style={styles.input}
           />
         </Field>
-        <Field label="Confirm new password">
+        <Field label="Confirm new password" styles={styles}>
           <TextInput
             value={confirmPassword}
             onChangeText={setConfirmPassword}
             placeholder="Confirm new password"
-            placeholderTextColor={TOKENS.placeholder}
+            placeholderTextColor={tokens.placeholder}
             secureTextEntry
             style={styles.input}
           />
         </Field>
-        {!!passwordError && <ErrorBox message={passwordError} />}
+        {!!passwordError && <ErrorBox message={passwordError} styles={styles} />}
         <View style={styles.modalFooter}>
           <TouchableOpacity
             activeOpacity={0.85}
@@ -768,6 +810,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </TouchableOpacity>
         </View>
       </SheetModal>
+
       {/* Delete Account Modal */}
       <DeletePasswordModal
         visible={showDeleteDialog}
@@ -777,6 +820,8 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
         onPasswordChange={handleDeletePasswordChange}
         onCancel={resetDeleteDialog}
         onConfirm={handleDeleteAccount}
+        styles={styles}
+        tokens={tokens}
       />
 
       {/* Notifications Modal */}
@@ -785,6 +830,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
         title="Notification Settings"
         description="Manage your notification preferences. More options will be available soon."
         onClose={() => setShowNotificationsDialog(false)}
+        styles={styles}
       >
         <View style={styles.switchRow}>
           <Text style={styles.fieldLabel}>Disable all notifications</Text>
@@ -804,7 +850,18 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({
   );
 };
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+type SettingsStyles = ReturnType<typeof createSettingsStyles>;
+type SettingsTokens = ReturnType<typeof createSettingsTokens>;
+
+function Field({
+  label,
+  children,
+  styles,
+}: {
+  label: string;
+  children: React.ReactNode;
+  styles: SettingsStyles;
+}) {
   return (
     <View style={{ marginBottom: 12 }}>
       <Text style={styles.fieldLabel}>{label}</Text>
@@ -814,7 +871,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-function ErrorBox({ message }: { message: string }) {
+function ErrorBox({ message, styles }: { message: string; styles: SettingsStyles }) {
   return (
     <View style={styles.errorBox}>
       <Text style={styles.errorText}>{message}</Text>
@@ -828,24 +885,41 @@ function SheetModal({
   description,
   onClose,
   children,
+  styles,
+  useKeyboardAvoidingView = false,
 }: {
   visible: boolean;
   title: string;
   description?: string;
   onClose: () => void;
   children: React.ReactNode;
+  styles: SettingsStyles;
+  useKeyboardAvoidingView?: boolean;
 }) {
+  const content = (
+    <>
+      <View style={styles.sheetHeader}>
+        <Text style={styles.sheetTitle}>{title}</Text>
+        {!!description && <Text style={styles.sheetDesc}>{description}</Text>}
+      </View>
+      <View style={styles.sheetBody}>{children}</View>
+    </>
+  );
+
   return (
     <Modal transparent visible={visible} animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} />
       <View style={styles.sheetWrap}>
-        <View style={styles.sheet}>
-          <View style={styles.sheetHeader}>
-            <Text style={styles.sheetTitle}>{title}</Text>
-            {!!description && <Text style={styles.sheetDesc}>{description}</Text>}
-          </View>
-          <View style={styles.sheetBody}>{children}</View>
-        </View>
+        {useKeyboardAvoidingView ? (
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            style={styles.sheet}
+          >
+            {content}
+          </KeyboardAvoidingView>
+        ) : (
+          <View style={styles.sheet}>{content}</View>
+        )}
       </View>
     </Modal>
   );
@@ -859,6 +933,8 @@ function DeletePasswordModal({
   onPasswordChange,
   onCancel,
   onConfirm,
+  styles,
+  tokens,
 }: {
   visible: boolean;
   password: string;
@@ -867,6 +943,8 @@ function DeletePasswordModal({
   onPasswordChange: (value: string) => void;
   onCancel: () => void;
   onConfirm: () => void;
+  styles: SettingsStyles;
+  tokens: SettingsTokens;
 }) {
   return (
     <Modal transparent visible={visible} animationType="fade" onRequestClose={onCancel}>
@@ -882,7 +960,7 @@ function DeletePasswordModal({
             value={password}
             onChangeText={onPasswordChange}
             placeholder="Enter your password"
-            placeholderTextColor={TOKENS.placeholder}
+            placeholderTextColor={tokens.placeholder}
             secureTextEntry
             style={styles.input}
             autoCapitalize="none"
@@ -890,7 +968,7 @@ function DeletePasswordModal({
           />
           {!!passwordError && (
             <View style={{ marginTop: 8 }}>
-              <ErrorBox message={passwordError} />
+              <ErrorBox message={passwordError} styles={styles} />
             </View>
           )}
           <View style={{ height: 16 }} />

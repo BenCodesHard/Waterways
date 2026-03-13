@@ -1,19 +1,24 @@
-// apps/mobile/src/app/home.tsx
+﻿// apps/mobile/src/app/home.tsx
 import React, { useState } from 'react';
-import { View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import TopAppBar from '../components/TopAppBar';
 import BottomNav, { BottomTabKey } from '../components/BottomNav';
 import HomeScreen from '../screens/HomeScreen';
 import MapScreen from '../screens/MapScreen';
 import SettingsScreen from '../screens/SettingsScreen';
 import InstructionsScreen from '../screens/InstructionsScreen';
+import MapScreen from '../screens/MapScreen';
 import { ROUTES } from '../constants/routes';
+import { useTheme } from '../contexts/ThemeContext';
 
 export default function HomeRoute() {
-  const [currentTab, setCurrentTab] = useState<BottomTabKey>('home');
+  const params = useLocalSearchParams();
+  const initialTab = (params.tab as BottomTabKey) || 'home';
+  const [currentTab, setCurrentTab] = useState<BottomTabKey>(initialTab);
   const router = useRouter();
+  const { colors } = useTheme();
 
   const handleTabPress = (tab: BottomTabKey, route: string) => {
     setCurrentTab(tab);
@@ -26,12 +31,31 @@ export default function HomeRoute() {
     router.replace('/');
   };
 
+  // Confirmation dialog before starting a journey
+  const handleStartJourney = () => {
+    Alert.alert(
+      'Start New Journey',
+      'Are you ready to begin recording observations?',
+      [
+        {
+          text: 'Cancel',
+          style: 'cancel',
+        },
+        {
+          text: 'Start Journey',
+          onPress: () => router.push(ROUTES.journey),
+        },
+      ],
+      { cancelable: false }
+    );
+  };
+
   const renderContent = () => {
     switch (currentTab) {
       case 'home':
         return (
           <HomeScreen
-            onStartJourney={() => router.push(ROUTES.journey)}
+            onStartJourney={handleStartJourney}
             onViewRecordings={() => {
               // Navigate to the list of previous journeys
               router.push(ROUTES.review);
@@ -56,7 +80,7 @@ export default function HomeRoute() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#020617' }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <View style={{ flex: 1 }}>
         <TopAppBar />
         {renderContent()}

@@ -254,7 +254,7 @@ export async function updateObservationById(
 ): Promise<void> {
   const db = await getDatabase();
 
-  type UpdatableKey = keyof Omit<Observation, 'id'>;
+  type UpdatableKey = Extract<keyof Omit<Observation, 'id'>, string>;
 
   const allowedKeys: UpdatableKey[] = [
     'user_id',
@@ -320,4 +320,9 @@ export async function updateObservationById(
 export async function removeObservationById(id: string): Promise<void> {
   const db = await getDatabase();
   await db!.runAsync(`DELETE FROM observations WHERE id = ?`, [id]);
+}
+
+export async function removeSyncedObservations(): Promise<void> {
+  const db = await getDatabase();
+  await db!.runAsync(`DELETE FROM observations WHERE sync_status = ?`, [SyncStatus.SYNCED]);
 }

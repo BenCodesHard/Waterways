@@ -1,4 +1,4 @@
-import { supabase } from '@shared/supabase/client';
+import { supabase } from '@waterways/shared/src/supabase/client';
 import { getTripById, getTripsBySyncStatus, updateTripById } from './TripManager';
 import { getObservationsByTripId, updateObservationById } from './ObservationManager';
 import { getMediaById, updateMediaById } from './MediaManager';
@@ -73,6 +73,17 @@ async function readFileAsArrayBuffer(uri: string): Promise<ArrayBuffer> {
   }
 
   const fsModule = await import('expo-file-system/legacy');
+
+  // CRITICAL FIX: Check if file exists before trying to read it
+  const fileInfo = await fsModule.getInfoAsync(uri);
+  if (!fileInfo.exists) {
+    throw new Error(`File does not exist: ${uri}`);
+  }
+  if (!fileInfo.isDirectory && fileInfo.size === 0) {
+    throw new Error(`File is empty: ${uri}`);
+  }
+
+  // Read file as base64
   const base64 = await fsModule.readAsStringAsync(uri, {
     encoding: fsModule.EncodingType.Base64,
   });
@@ -133,13 +144,14 @@ export const parseLocationAsEWKT = (
 
 export async function syncAllReviewedTrips(): Promise<void> {
   // Get all trips with pending sync status
-  const pendingTrips = await getTripsBySyncStatus(SyncStatus.PENDING);
-  console.log(`Found ${pendingTrips.length} trips pending sync. Starting sync process...`);
+  const pendingTrips = await getTripsBySyncStatus(SyncStatus.REVIEWED);
+  console.log(`[SyncManager] Found ${pendingTrips.length} submitted trips with pending sync.`);
   for (const trip of pendingTrips) {
     try {
+      console.log(`[SyncManager] Syncing trip ${trip.id}...`);
       await syncTrip(trip.id);
     } catch (error) {
-      console.error(`Error syncing trip ${trip.id}:`, error);
+      console.error(`[SyncManager] Error syncing trip ${trip.id}:`, error);
     }
   }
 }
@@ -147,12 +159,13 @@ export async function syncAllReviewedTrips(): Promise<void> {
 export async function syncAllFailedTrips(): Promise<void> {
   // Get all trips with error sync status
   const failedTrips = await getTripsBySyncStatus(SyncStatus.ERROR);
-  console.log(`Found ${failedTrips.length} trips with failed sync. Starting retry process...`);
+  console.log(`[SyncManager] Found ${failedTrips.length} trips with failed sync.`);
   for (const trip of failedTrips) {
     try {
+      console.log(`[SyncManager] Retrying sync for trip ${trip.id}...`);
       await syncTrip(trip.id);
     } catch (error) {
-      console.error(`Error retrying sync for trip ${trip.id}:`, error);
+      console.error(`[SyncManager] Error retrying sync for trip ${trip.id}:`, error);
     }
   }
 }
@@ -176,7 +189,7 @@ export async function syncTrip(tripId: string): Promise<void> {
       start_location: parseLocationAsEWKT(tripRecord.start_longitude, tripRecord.start_latitude),
       end_location: parseLocationAsEWKT(tripRecord.end_longitude, tripRecord.end_latitude),
     };
-    console.log('Syncing trip - ', payload);
+    console.log('[SyncManager] Preparing to sync trip - ', payload);
     const { data, error } = await supabase
       .from('trips')
       .upsert(payload, { onConflict: 'unique_userID_localID_pair' })
@@ -192,19 +205,21 @@ export async function syncTrip(tripId: string): Promise<void> {
       const success = await syncObservations(tripId, supabaseTripId);
       if (success) {
         // All the trip observation synced successful, resolved the trip to be synced.
-        console.log(`Trip synced - ${tripId}`);
+        console.log(`[SyncManager] Trip synced - ${tripId}`);
         await updateTripById(tripId, {
           sync_status: SyncStatus.SYNCED,
           last_synced_at: Date.now(),
         });
       } else {
         // Block the trip sync due to observation sync failure
-        console.error(`Sync blocked for trip ${tripId} due to failed observations upload`);
+        console.error(
+          `[SyncManager] Sync blocked for trip ${tripId} due to failed observations upload`
+        );
         await updateTripById(tripId, { sync_status: SyncStatus.ERROR });
       }
     } else {
       // Error occured during trip sync
-      console.error(`Sync failed for Trip ${tripId}. ERROR: `, error);
+      console.error(`[SyncManager] Sync failed for Trip ${tripId} due to unknown error: `, error);
       await updateTripById(tripId, { sync_status: SyncStatus.ERROR });
     }
   }
@@ -216,14 +231,14 @@ export async function syncTrip(tripId: string): Promise<void> {
 async function syncObservations(tripId: string, supabaseTripId: string): Promise<boolean> {
   // Get all observations for the trip
   const observations = await getObservationsByTripId(tripId);
-  console.log(`Syncing ${observations.length} observations for trip ${tripId}`);
+  console.log(`[SyncManager] Syncing ${observations.length} observations for trip ${tripId}`);
   let failure_encountered = false;
 
   // Check if the received supabase_id is a valid uuid to trust it (must be 36 length)
   if (!supabaseTripId || supabaseTripId.length !== 36) {
     // Mark each obs failed sync, because the supabase trip id is invalid
     console.error(
-      `Sync observations for trip ID ${tripId} failed: Invaild supabase trip id was provided.`
+      `[SyncManager] Sync observations for trip ID ${tripId} failed: Invalid supabase trip id was provided.`
     );
     for (const obs of observations) {
       await updateObservationById(obs.id, { sync_status: SyncStatus.ERROR });
@@ -233,7 +248,7 @@ async function syncObservations(tripId: string, supabaseTripId: string): Promise
 
   // Update the trip id and sync the observation as well as the media.
   console.warn(
-    `Updating the observations trip ID from ${tripId} to supabase trip ID ${supabaseTripId}`
+    `[SyncManager] Updating the observations trip ID from ${tripId} to supabase trip ID ${supabaseTripId}`
   );
   for (const obs of observations) {
     await updateObservationById(obs.id, { supabase_trip_id: supabaseTripId });
@@ -248,47 +263,52 @@ async function syncObservations(tripId: string, supabaseTripId: string): Promise
         await updateObservationById(obs.id, { multimedia_url: url });
         observationMediaUrls = [url];
       } else {
-        // Mark the media upload as failed so the observation is not synced
+        // FIXED: Media upload failed, but we'll still sync the observation without media
+        // This prevents one corrupted/missing media file from blocking the entire trip
+        console.warn(
+          `[SyncManager] Media upload failed for observation ${obs.id}, syncing observation without media`
+        );
         upload_failed = true;
+        // Media is already marked as ERROR in syncMedia, so no need to update it here
       }
     }
 
-    // Now sync the observation based on the media upload status
-    if (!upload_failed) {
-      // Upload the observation
-      const payload = {
-        unique_userID_localID_pair: obs.user_id + '-' + obs.id,
-        user_id: obs.user_id,
-        trip_id: supabaseTripId,
-        created_at: parseDateTime(obs.created_at),
-        location: parseLocationAsEWKT(obs.longitude, obs.latitude),
-        observation: obs.observation ?? undefined,
-        observation_media: observationMediaUrls,
-        // category_ids: null                     TODO: need to insert the observation as array of index
-      };
-      console.log(`Sycing observation - `, payload);
-      const { error } = await supabase
-        .from('observations')
-        .upsert(payload, { onConflict: 'unique_userID_localID_pair' });
+    // FIXED: Always sync the observation, even if media upload failed
+    // Upload the observation
+    const payload = {
+      unique_userID_localID_pair: obs.user_id + '-' + obs.id,
+      user_id: obs.user_id,
+      trip_id: supabaseTripId,
+      created_at: parseDateTime(obs.created_at),
+      location: parseLocationAsEWKT(obs.longitude, obs.latitude),
+      observation: obs.observation ?? undefined,
+      categories: obs.category_id ? [obs.category_id] : null,
+      observation_media: observationMediaUrls, // Will be null if media failed
+    };
+    console.log(`[SyncManager] Preparing to sync observation - `, payload);
+    const { error } = await supabase
+      .from('observations')
+      .upsert(payload, { onConflict: 'unique_userID_localID_pair' });
 
-      if (error) {
-        // Error encountered
-        failure_encountered = true;
-        console.error(`Sync failed for observation id ${obs.id}. ERROR: `, error);
-        await updateObservationById(obs.id, { sync_status: SyncStatus.ERROR });
-      } else {
-        // Update the sync status on success
-        console.log(`Observation synced - ${obs.id}`);
-        await updateObservationById(obs.id, {
-          sync_status: SyncStatus.SYNCED,
-          last_synced_at: Date.now(),
-        });
-      }
-    } else {
-      // Mark the current observation as failed due to media upload failure
+    if (error) {
+      // Error encountered during observation sync
       failure_encountered = true;
-      console.error(`Sync blocked for observations ${obs.id} due to failed media upload`);
+      console.error(
+        `[SyncManager] Sync failed for observation id ${obs.id} due to unknown error: `,
+        error
+      );
       await updateObservationById(obs.id, { sync_status: SyncStatus.ERROR });
+    } else {
+      // Update the sync status on success
+      if (upload_failed) {
+        console.log(`[SyncManager] Observation synced (without media) - ${obs.id}`);
+      } else {
+        console.log(`[SyncManager] Observation synced - ${obs.id}`);
+      }
+      await updateObservationById(obs.id, {
+        sync_status: SyncStatus.SYNCED,
+        last_synced_at: Date.now(),
+      });
     }
   }
 
@@ -302,7 +322,7 @@ async function syncObservations(tripId: string, supabaseTripId: string): Promise
 async function syncMedia(mediaId: string): Promise<{ success: boolean; url: string | null }> {
   const media = await getMediaById(mediaId);
   if (!media) {
-    console.error(`Sync failed: media ${mediaId} was not found in local database`);
+    console.error(`[SyncManager] Sync failed: media ${mediaId} was not found in local database`);
     return { success: false, url: null };
   }
 
@@ -321,7 +341,7 @@ async function syncMedia(mediaId: string): Promise<{ success: boolean; url: stri
     });
 
     if (uploadError) {
-      console.error(`Sync failed: upload error for media ${mediaId}`, uploadError);
+      console.error(`[SyncManager] Sync failed: upload error for media ${mediaId}`, uploadError);
       await updateMediaById(mediaId, { sync_status: SyncStatus.ERROR });
       return { success: false, url: null };
     }
@@ -365,7 +385,24 @@ async function syncMedia(mediaId: string): Promise<{ success: boolean; url: stri
 
     return { success: true, url: publicUrl ?? path };
   } catch (error) {
-    console.error(`Sync failed: unexpected error while uploading media ${mediaId}`, error);
+    const errorMessage = error instanceof Error ? error.message : String(error);
+
+    // Check if it's a file not found error - these are handled gracefully
+    if (
+      errorMessage.includes('File does not exist') ||
+      errorMessage.includes('is not readable') ||
+      errorMessage.includes('is empty')
+    ) {
+      console.warn(
+        `[SyncManager] Media file missing or unreadable (will sync observation without media):`,
+        `Media ID: ${mediaId}`,
+        `Path: ${media.local_file_path}`
+      );
+    } else {
+      // Unexpected errors should still be logged as errors
+      console.error(`[SyncManager] Unexpected error while uploading media ${mediaId}:`, error);
+    }
+
     await updateMediaById(mediaId, { sync_status: SyncStatus.ERROR });
     return { success: false, url: null };
   }
