@@ -3,6 +3,7 @@ const path = require('node:path');
 
 const projectRoot = __dirname;
 const monorepoRoot = path.resolve(projectRoot, '../..');
+const assertPolyfillPath = path.resolve(projectRoot, 'src/polyfills/assert.ts');
 
 const config = getDefaultConfig(projectRoot);
 
@@ -25,6 +26,10 @@ config.resolver.extraNodeModules = {
 
 // 4. Resolve shared aliases to concrete files inside packages/shared/src.
 config.resolver.resolveRequest = (context, moduleName, platform) => {
+  if (moduleName === 'assert') {
+    return context.resolveRequest(context, assertPolyfillPath, platform);
+  }
+
   if (moduleName === '@waterways/shared') {
     const mappedPath = path.resolve(monorepoRoot, 'packages/shared/src/index.ts');
     return context.resolveRequest(context, mappedPath, platform);
