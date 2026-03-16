@@ -100,6 +100,13 @@ function ThemedAppShell() {
 
   useEffect(() => {
     if (!isReady) return;
+    if (
+      typeof Notifications.addNotificationResponseReceivedListener !== 'function' ||
+      typeof Notifications.getLastNotificationResponseAsync !== 'function'
+    ) {
+      console.warn('[Notifications] API unavailable; skipping notification response listeners.');
+      return;
+    }
 
     let mounted = true;
 
@@ -114,7 +121,14 @@ function ThemedAppShell() {
       router.push(data.route as Parameters<typeof router.push>[0]);
     };
 
-    const subscription = Notifications.addNotificationResponseReceivedListener(handleResponse);
+    let subscription: { remove: () => void } | null = null;
+
+    try {
+      subscription = Notifications.addNotificationResponseReceivedListener(handleResponse);
+    } catch (error) {
+      console.warn('[Notifications] Failed to add response listener:', error);
+      return;
+    }
 
     Notifications.getLastNotificationResponseAsync()
       .then((response: Notifications.NotificationResponse | null) => {
@@ -126,7 +140,7 @@ function ThemedAppShell() {
 
     return () => {
       mounted = false;
-      subscription.remove();
+      subscription?.remove();
     };
   }, [isReady, router]);
 

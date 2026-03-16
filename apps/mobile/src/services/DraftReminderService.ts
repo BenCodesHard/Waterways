@@ -5,22 +5,44 @@ import { Platform } from 'react-native';
 const REMINDER_PREFIX = 'draftReminder:';
 const TWO_HOURS_MS = 2 * 60 * 60 * 1000;
 const ANDROID_CHANNEL_ID = 'draft-reminders';
+let notificationHandlerInitialized = false;
 
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
-});
+function canUseNotificationsApi(): boolean {
+  return (
+    typeof Notifications.getPermissionsAsync === 'function' &&
+    typeof Notifications.requestPermissionsAsync === 'function' &&
+    typeof Notifications.scheduleNotificationAsync === 'function'
+  );
+}
+
+function ensureNotificationHandler(): void {
+  if (notificationHandlerInitialized) return;
+  notificationHandlerInitialized = true;
+
+  if (typeof Notifications.setNotificationHandler !== 'function') return;
+
+  try {
+    Notifications.setNotificationHandler({
+      handleNotification: async () => ({
+        shouldShowAlert: true,
+        shouldShowBanner: true,
+        shouldShowList: true,
+        shouldPlaySound: true,
+        shouldSetBadge: false,
+      }),
+    });
+  } catch (error) {
+    console.warn('[DraftReminder] Failed to initialize notification handler:', error);
+  }
+}
 
 function reminderKey(tripId: string) {
   return `${REMINDER_PREFIX}${tripId}`;
 }
 
 async function ensurePermissions(): Promise<boolean> {
+  if (!canUseNotificationsApi()) return false;
+
   const settings = await Notifications.getPermissionsAsync();
   if (
     settings.granted ||
@@ -38,6 +60,7 @@ async function ensurePermissions(): Promise<boolean> {
 
 async function ensureAndroidChannel(): Promise<void> {
   if (Platform.OS !== 'android') return;
+  if (typeof Notifications.setNotificationChannelAsync !== 'function') return;
 
   await Notifications.setNotificationChannelAsync(ANDROID_CHANNEL_ID, {
     name: 'Draft reminders',
@@ -48,6 +71,12 @@ async function ensureAndroidChannel(): Promise<void> {
 
 export async function scheduleDraftReminder(tripId: string, createdAt: number): Promise<void> {
   if (!tripId || tripId === 'sample-trip') return;
+  ensureNotificationHandler();
+
+  if (!canUseNotificationsApi()) {
+    console.warn('[DraftReminder] Notifications API unavailable; skipping reminder scheduling.');
+    return;
+  }
 
   const permitted = await ensurePermissions();
   if (!permitted) return;
@@ -90,6 +119,7 @@ export async function scheduleDraftReminder(tripId: string, createdAt: number): 
 
 export async function cancelDraftReminder(tripId: string): Promise<void> {
   if (!tripId) return;
+  if (typeof Notifications.cancelScheduledNotificationAsync !== 'function') return;
 
   const key = reminderKey(tripId);
   const notificationId = await AsyncStorage.getItem(key);
