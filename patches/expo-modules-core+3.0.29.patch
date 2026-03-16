@@ -1,16 +1,15 @@
 diff --git a/node_modules/expo-modules-core/src/sweet/setUpJsLogger.fx.ts b/node_modules/expo-modules-core/src/sweet/setUpJsLogger.fx.ts
-index 7c5f0b1..94903e4 100644
+index 58faf73..d3ca273 100644
 --- a/node_modules/expo-modules-core/src/sweet/setUpJsLogger.fx.ts
 +++ b/node_modules/expo-modules-core/src/sweet/setUpJsLogger.fx.ts
-@@
- import NativeJSLogger from './NativeJSLogger';
+@@ -2,12 +2,16 @@ import NativeJSLogger from './NativeJSLogger';
  import Platform from '../Platform';
  import { CodedError } from '../errors/CodedError';
-+
+ 
 +const canListenToNativeLogs =
 +  NativeJSLogger != null &&
 +  typeof (NativeJSLogger as { addListener?: unknown }).addListener === 'function';
- 
++
  type LogListener = {
    action: (...data: any[]) => void;
    eventName: string;
@@ -21,4 +20,3 @@ index 7c5f0b1..94903e4 100644
    const onNewException: LogListener = {
      eventName: 'ExpoModulesCoreJSLogger.onNewError',
      action: console.error,
-   };
