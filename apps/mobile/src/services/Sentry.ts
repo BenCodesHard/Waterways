@@ -2,9 +2,7 @@ import Constants from 'expo-constants';
 import * as Sentry from '@sentry/react-native';
 
 const dsn =
-  Constants.expoConfig?.extra?.EXPO_PUBLIC_SENTRY_DSN ??
-  process.env.EXPO_PUBLIC_SENTRY_DSN ??
-  null;
+  Constants.expoConfig?.extra?.EXPO_PUBLIC_SENTRY_DSN ?? process.env.EXPO_PUBLIC_SENTRY_DSN ?? null;
 
 if (typeof dsn === 'string' && dsn.length > 0) {
   Sentry.init({
