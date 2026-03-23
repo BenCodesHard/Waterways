@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   Pressable,
   StyleSheet,
-  ActivityIndicator,
   Alert,
   Share,
   TextInput,
@@ -27,11 +26,10 @@ const MyProjectsScreen: React.FC = () => {
   const router = useRouter();
   const { colors } = useTheme();
   const styles = useMemo(() => createMyProjectScreenStyles(colors), [colors]);
-  const { userId, loading: authLoading } = useAuth();
+  const { userId } = useAuth();
   const {
     projects,
-    loading: projectsLoading,
-    refreshing,
+    loading: refreshing,
     loadProjects,
     handleRefresh: handleProjectsRefresh,
   } = useUserProjects();
