@@ -1,5 +1,3 @@
-// apps/mobile/src/screens/MapScreen.tsx
-
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { View, Text, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -57,7 +55,7 @@ function createMapTokens(themeColors: AppColors) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Leaflet HTML builder - Aligned with Web ObservationDetails styling
+// Leaflet HTML builder
 // ─────────────────────────────────────────────────────────────────────────────
 function buildLeafletHTML(
   observations: Observation[],
@@ -73,15 +71,12 @@ function buildLeafletHTML(
     }))
   );
 
-  const legendJson = JSON.stringify(
-    Object.entries(categoryColors).map(([type, color]) => ({ type, color }))
-  );
-
   const cardBg = isDark ? '#1c1c1e' : '#ffffff';
   const textColor = isDark ? '#ffffff' : '#09090b';
   const mutedColor = isDark ? '#a1a1aa' : '#71717a';
   const borderColor = isDark ? '#27272a' : '#e4e4e7';
   const secondaryBg = isDark ? '#27272a' : '#f4f4f5';
+  const mapEmptyBg = isDark ? '#141414' : '#e5e7eb';
 
   return `<!DOCTYPE html>
 <html>
@@ -95,8 +90,8 @@ function buildLeafletHTML(
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    html, body { width: 100%; height: 100%; background: ${isDark ? '#000' : '#f5f5f5'}; font-family: -apple-system, sans-serif; }
-    #map { width: 100%; height: 100%; }
+    html, body { width: 100%; height: 100%; background: ${mapEmptyBg}; font-family: -apple-system, sans-serif; }
+    #map { width: 100%; height: 100%; background: ${mapEmptyBg}; }
 
     .custom-cluster {
       background: #ef4444; border-radius: 50%; border: 2px solid #fff;
@@ -172,7 +167,14 @@ function buildLeafletHTML(
   <button id="legend-toggle" onclick="toggleLegend()">ℹ︎ Legend</button>
 
   <script>
-    var map = L.map('map', { center: [39.5, -98.35], zoom: 4, zoomControl: true });
+    var map = L.map('map', { 
+      center: [39.5, -98.35], 
+      zoom: 4, 
+      zoomControl: true,
+      fadeAnimation: true,
+      markerZoomAnimation: true
+    });
+
     var currentTileLayer;
 
     function addTileLayer(satellite) {
@@ -180,7 +182,12 @@ function buildLeafletHTML(
       var url = satellite 
         ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
         : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
-      currentTileLayer = L.tileLayer(url, { maxZoom: 19 }).addTo(map);
+      
+      currentTileLayer = L.tileLayer(url, { 
+        maxZoom: 19,
+        updateWhenIdle: false, // Fetch tiles while panning
+        keepBuffer: 4         // Pre-load a 4-tile margin around the screen
+      }).addTo(map);
     }
     addTileLayer(false);
 
@@ -199,7 +206,7 @@ function buildLeafletHTML(
         });
       },
       disableClusteringAtZoom: 15,
-      showCoverageOnHover: false, // This removes the blue outline/polygon
+      showCoverageOnHover: false,
       zoomToBoundsOnClick: true
     });
 
@@ -287,7 +294,7 @@ const MapScreen: React.FC = () => {
         const args = buildObservationRpcArgs({ limit: 500, offset: 0 });
         const { data, error } = await supabase.rpc('get_filtered_observations', {
           ...args,
-          p_limit: 500
+          p_limit: 500,
         });
 
         if (error) throw error;
@@ -316,10 +323,15 @@ const MapScreen: React.FC = () => {
     }
 
     async function fetchCategories() {
-      const { data } = await supabase.from('observation_categories').select('type, color').eq('is_active', true);
+      const { data } = await supabase
+        .from('observation_categories')
+        .select('type, color')
+        .eq('is_active', true);
       if (data) {
         const map: Record<string, string> = {};
-        data.forEach((row) => { if (row.color) map[row.type.toUpperCase()] = row.color; });
+        data.forEach((row) => {
+          if (row.color) map[row.type.toUpperCase()] = row.color;
+        });
         setCategoryColors(map);
       }
     }
@@ -334,15 +346,29 @@ const MapScreen: React.FC = () => {
     webViewRef.current?.postMessage(JSON.stringify({ type: 'SET_SATELLITE', value: next }));
   };
 
-  const html = useMemo(() => buildLeafletHTML(observations, categoryColors, isDark), [observations, categoryColors, isDark]);
+  const html = useMemo(
+    () => buildLeafletHTML(observations, categoryColors, isDark),
+    [observations, categoryColors, isDark]
+  );
 
   return (
     <SafeAreaView style={styles.root} edges={['left', 'right', 'top']}>
       <View style={styles.topBar}>
-        <Text style={styles.cardTitle}>{loading ? 'Loading...' : `${observations.length} Observations`}</Text>
-        <TouchableOpacity style={[styles.button, styles.buttonOutline, styles.buttonSm]} onPress={handleSatelliteToggle}>
-          <Ionicons name={isSatellite ? 'map-outline' : 'earth-outline'} size={13} color={tokens.text} />
-          <Text style={[styles.buttonText, styles.buttonTextOutline]}>{isSatellite ? 'Map' : 'Satellite'}</Text>
+        <Text style={styles.cardTitle}>
+          {loading ? 'Loading...' : `${observations.length} Observations`}
+        </Text>
+        <TouchableOpacity
+          style={[styles.button, styles.buttonOutline, styles.buttonSm]}
+          onPress={handleSatelliteToggle}
+        >
+          <Ionicons
+            name={isSatellite ? 'map-outline' : 'earth-outline'}
+            size={13}
+            color={tokens.text}
+          />
+          <Text style={[styles.buttonText, styles.buttonTextOutline]}>
+            {isSatellite ? 'Map' : 'Satellite'}
+          </Text>
         </TouchableOpacity>
       </View>
 
@@ -353,7 +379,14 @@ const MapScreen: React.FC = () => {
             <Text style={styles.loadingText}>Loading observations...</Text>
           </View>
         ) : (
-          <WebView ref={webViewRef} source={{ html }} style={styles.webView} javaScriptEnabled domStorageEnabled allowsInlineMediaPlayback />
+          <WebView
+            ref={webViewRef}
+            source={{ html }}
+            style={styles.webView}
+            javaScriptEnabled
+            domStorageEnabled
+            allowsInlineMediaPlayback
+          />
         )}
       </View>
     </SafeAreaView>
@@ -363,13 +396,29 @@ const MapScreen: React.FC = () => {
 function createMapScreenStyles(TOKENS: ReturnType<typeof createMapTokens>) {
   return StyleSheet.create({
     root: { flex: 1, backgroundColor: TOKENS.bg },
-    topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 10, backgroundColor: TOKENS.card, borderBottomWidth: 1, borderBottomColor: TOKENS.border },
+    topBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      backgroundColor: TOKENS.card,
+      borderBottomWidth: 1,
+      borderBottomColor: TOKENS.border,
+    },
     mapFull: { flex: 1 },
     webView: { flex: 1 },
     cardTitle: { fontSize: 15, fontWeight: '600', color: TOKENS.text },
     loadingContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
     loadingText: { color: TOKENS.mutedText, fontSize: 14 },
-    button: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 8 },
+    button: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingHorizontal: 14,
+      paddingVertical: 9,
+      borderRadius: 8,
+    },
     buttonSm: { paddingHorizontal: 10, paddingVertical: 6 },
     buttonOutline: { borderWidth: 1, borderColor: TOKENS.border, backgroundColor: 'transparent' },
     buttonText: { fontSize: 13, fontWeight: '500' },
