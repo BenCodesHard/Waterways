@@ -71,6 +71,10 @@ function buildLeafletHTML(
     }))
   );
 
+  const legendJson = JSON.stringify(
+    Object.entries(categoryColors).map(([type, color]) => ({ type, color }))
+  );
+
   const bgColor = '#f5f5f5';
   const cardBg = isDark ? '#1a1a1a' : '#ffffff';
   const textColor = isDark ? '#f5f5f5' : '#111111';
@@ -181,6 +185,69 @@ function buildLeafletHTML(
     /* Override leaflet cluster styles */
     .marker-cluster { background: transparent !important; box-shadow: none !important; }
     .marker-cluster div { background: transparent !important; }
+
+    /* ── Legend ── */
+    #legend-toggle {
+      position: fixed;
+      bottom: 24px;
+      left: 16px;
+      z-index: 9000;
+      background: ${cardBg};
+      border: 1px solid ${borderColor};
+      border-radius: 8px;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+      font-family: -apple-system, sans-serif;
+      font-size: 13px;
+      font-weight: 500;
+      color: ${textColor};
+    }
+    #legend-panel {
+      display: none;
+      position: fixed;
+      bottom: 68px;
+      left: 16px;
+      z-index: 9000;
+      background: ${cardBg};
+      border: 1px solid ${borderColor};
+      border-radius: 10px;
+      padding: 12px 14px;
+      min-width: 180px;
+      max-height: 260px;
+      overflow-y: auto;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.25);
+    }
+    #legend-panel.visible { display: block; }
+    .legend-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: ${mutedColor};
+      font-family: -apple-system, sans-serif;
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 3px 0;
+    }
+    .legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .legend-label {
+      font-size: 13px;
+      color: ${textColor};
+      font-family: -apple-system, sans-serif;
+    }
   </style>
 </head>
 <body>
@@ -194,8 +261,18 @@ function buildLeafletHTML(
     <div id="sheet-body"></div>
   </div>
 
+  <!-- Legend -->
+  <div id="legend-panel">
+    <div class="legend-title">Map Legend</div>
+    <div id="legend-items"></div>
+  </div>
+  <button id="legend-toggle" onclick="toggleLegend()">
+    <span style="font-size:15px;line-height:1;">ℹ︎</span> Legend
+  </button>
+
   <script>
     var observations = ${obsJson};
+    var legendData = ${legendJson};
     var useDarkBaseMap = false;
     var currentTileLayer;
 
@@ -231,6 +308,21 @@ function buildLeafletHTML(
 
     addTileLayer(false);
 
+    // ── Populate legend ──
+    var legendItems = document.getElementById('legend-items');
+    legendData.forEach(function(item) {
+      var row = document.createElement('div');
+      row.className = 'legend-row';
+      row.innerHTML =
+        '<div class="legend-dot" style="background:' + item.color + '"></div>' +
+        '<span class="legend-label">' + escapeHtml(item.type) + '</span>';
+      legendItems.appendChild(row);
+    });
+
+    function toggleLegend() {
+      document.getElementById('legend-panel').classList.toggle('visible');
+    }
+
     function createClusterIcon(cluster) {
       var count = cluster.getChildCount();
       var size = count >= 10 ? 52 : 44;
@@ -251,9 +343,6 @@ function buildLeafletHTML(
       zoomToBoundsOnClick: true,
       disableClusteringAtZoom: 15,
     });
-
-    // Store obs by marker so we can show in sheet
-    var markerObsMap = [];
 
     observations.forEach(function(obs) {
       var icon = L.divIcon({
@@ -310,6 +399,9 @@ function buildLeafletHTML(
     }
 
     function showSheet(obs) {
+      // Close legend if open
+      document.getElementById('legend-panel').classList.remove('visible');
+
       var title = obs.length > 1 ? obs.length + ' Observations' : 'Observation #' + obs[0].id;
       document.getElementById('sheet-title').textContent = title;
       var body = document.getElementById('sheet-body');
