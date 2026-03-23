@@ -22,7 +22,7 @@ import ProjectManagementModal from '../components/ProjectManagementModal';
 import { useTheme } from '../contexts/ThemeContext';
 import { AppColors } from '../styles/colors';
 
-const MyProjectsScreen: React.FC<undefined> = () => {
+const MyProjectsScreen = () => {
   const router = useRouter();
   const { colors } = useTheme();
   const styles = useMemo(() => createMyProjectScreenStyles(colors), [colors]);
